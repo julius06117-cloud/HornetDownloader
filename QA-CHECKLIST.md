@@ -12,9 +12,9 @@ Last Windows run: **v1.5.4**, 2026-10-25 (Asia/Shanghai), Windows 11 x64, **Go 1
 | E1 | BT recheck | 「校验续传」只在打开时已有遗留数据的启动再哈希出现，新下载/下载中速度波动不误报 | PASS (Linux) | `TestStepStartupRecheck`, `TestBTRecheckHintNotShownDuringNormalDownload` |
 | E2 | UX / UI | 选择操作、寻找节点中、首次启动、剪贴板 peek/ack、排序冻结与添加时间、已暂停/已停止、名称筛选、不支持链接 | PASS (Linux) | `node scripts/ui_ops_check.mjs`, plus inbox / firstrun / unsupported / tray notify tests. Not opened in WebView2 |
 | E3 | Build | `go vet ./...`, `go test ./...` | PASS (Linux) | Windows `.\build.ps1` **not run** |
-| E4 | Build | Linux `bash ./build.sh` cross-compile (windows/amd64) | PENDING | Record zip SHA256 after the published build. Not a Windows-built release |
+| E4 | Build | Linux `bash ./build.sh` cross-compile (windows/amd64) | PASS | zip SHA256 `5220a92cd2a4a2fc8a61aa2266625802f7281cb88afc05852632d71aa83b7dd5`. Not a Windows-built release |
 | E5 | Manual | Windows UI: 选择操作、校验续传、寻找节点、首次启动、托盘通知、排序与侧栏 | NOT RUN | Needs a Windows machine |
-| E6 | Release | GitHub Release zip / exe / hdl / install.ps1 / SHA256SUMS / release.json | PENDING | Tag `v1.5.7` after publish |
+| E6 | Release | GitHub Release zip / exe / hdl / install.ps1 / SHA256SUMS / release.json | PASS | Tag `v1.5.7` published from Linux cross-build (commit `5357b3f`) |
 
 ## v1.5.6 results
 
