@@ -97,3 +97,40 @@ if (Math.abs(normal.pct - 25) > 0.01 || !String(normal.hint).startsWith("25.0%")
   process.exit(1);
 }
 console.log("ok resume-check", st[0], pv.hint);
+
+// 列表排序：名称 / 大小 / 状态
+const sortCtx = {
+  sortKey: "name",
+  sortDir: "asc",
+  STATUS_RANK: { active: 0, waiting: 1, paused: 2, complete: 3, error: 4, removed: 5 },
+  fmtSize: (n) => String(n),
+  isMeta: () => false,
+  base: (p) => { p = String(p || "").replace(/[\\/]+$/, ""); return p.split(/[\\/]/).pop(); },
+};
+vm.createContext(sortCtx);
+vm.runInContext(
+  extract("isResumeCheck") + "\n" +
+  extract("progressView") + "\n" +
+  extract("statusText") + "\n" +
+  extract("taskName") + "\n" +
+  extract("taskSpeed") + "\n" +
+  extract("taskEtaSec") + "\n" +
+  extract("cmpTasks") + "\n" +
+  "this.cmpTasks=cmpTasks; this.taskName=taskName;",
+  sortCtx
+);
+const a = { gid: "a", status: "active", totalLength: "100", completedLength: "10", downloadSpeed: "50",
+  files: [{ path: "D:/dl/zebra.bin" }] };
+const b = { gid: "b", status: "paused", totalLength: "200", completedLength: "200", downloadSpeed: "0",
+  files: [{ path: "D:/dl/apple.bin" }] };
+sortCtx.sortKey = "name"; sortCtx.sortDir = "asc";
+if (sortCtx.cmpTasks(a, b) <= 0) { console.error("FAIL sort name asc", sortCtx.cmpTasks(a, b)); process.exit(1); }
+sortCtx.sortKey = "size"; sortCtx.sortDir = "desc";
+if (sortCtx.cmpTasks(a, b) <= 0) { console.error("FAIL sort size desc", sortCtx.cmpTasks(a, b)); process.exit(1); }
+sortCtx.sortKey = "status"; sortCtx.sortDir = "asc";
+if (sortCtx.cmpTasks(a, b) >= 0) { console.error("FAIL sort status", sortCtx.cmpTasks(a, b)); process.exit(1); }
+if (!html.includes('class="fname"') || !html.includes("th.sortable") || !html.includes("function cmpTasks")) {
+  console.error("FAIL missing fname/sortable markup in index.html");
+  process.exit(1);
+}
+console.log("ok sort+fname");
