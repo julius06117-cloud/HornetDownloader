@@ -186,7 +186,7 @@ func (a *App) normalize(c *Config) {
 	if c.MaxConcurrent > 50 {
 		c.MaxConcurrent = 50
 	}
-	if c.SplitPerTask < 1 || c.SplitPerTask > 16 {
+	if c.SplitPerTask < 1 || c.SplitPerTask > 32 {
 		c.SplitPerTask = 16
 	}
 	if c.MaxDownloadKB < 0 {
@@ -481,11 +481,11 @@ func (a *App) ariaArgs() []string {
 		fmt.Sprintf("--max-concurrent-downloads=%d", c.MaxConcurrent),
 		fmt.Sprintf("--split=%d", c.SplitPerTask),
 		fmt.Sprintf("--max-connection-per-server=%d", c.SplitPerTask),
-		"--min-split-size=4M", // 国内家宽「均衡」：过大难分段，过小开销高
+		"--min-split-size=1M", // 中等文件更早进入多连接；过大（如 4M）小文件常只用 1 路
 		// Windows/NTFS 上 none 会在随机写入时同步补零，整个 aria2（含 RPC）卡住 → 界面「死掉」。
 		// prealloc 由 aria2 分块写零，期间 RPC 照常响应；Linux/macOS 稀疏文件用 none 即可。
 		"--file-allocation=" + c.effectiveFileAllocation(),
-		"--disk-cache=64M",
+		"--disk-cache=128M",
 		"--max-tries=8",
 		"--retry-wait=2",
 		"--connect-timeout=20",
@@ -497,6 +497,7 @@ func (a *App) ariaArgs() []string {
 		// 过期浏览器/爬虫直接 403。遇到 403/418 时会用 userAgentFallback 自动重试一次。
 		"--user-agent=" + c.effectiveUserAgent(),
 		"--enable-http-pipelining=true",
+		"--http-accept-gzip=true",
 		"--always-resume=true",
 		"--max-resume-failure-tries=0",
 		// v1.5.2：BT 由内置 BitTorrent 引擎（anacrolix）负责，aria2 主要做 HTTP/FTP。
@@ -508,7 +509,7 @@ func (a *App) ariaArgs() []string {
 		"--bt-enable-lpd=false",
 		"--enable-peer-exchange=false",
 		"--listen-port=6881-6999", // 仅 aria2 BT 任务运行时才会打开
-		"--bt-max-peers=128",
+		"--bt-max-peers=200",
 		"--bt-request-peer-speed-limit=40K",
 		"--bt-tracker-connect-timeout=8",
 		"--bt-tracker-timeout=8",

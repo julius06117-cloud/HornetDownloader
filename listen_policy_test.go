@@ -28,6 +28,40 @@ func TestAria2ArgsLoopbackOnly(t *testing.T) {
 	}
 }
 
+func TestAria2ArgsHTTPSpeedTuning(t *testing.T) {
+	a := &App{cfg: defaultConfig(), dataDir: t.TempDir()}
+	args := strings.Join(a.ariaArgs(), "\n") + "\n"
+	for _, want := range []string{
+		"--disk-cache=128M\n",
+		"--min-split-size=1M\n",
+		"--http-accept-gzip=true\n",
+		"--bt-max-peers=200\n",
+		"--split=16\n",
+		"--max-connection-per-server=16\n",
+	} {
+		if !strings.Contains(args, want) {
+			t.Errorf("aria2 speed args missing %q", strings.TrimSpace(want))
+		}
+	}
+}
+
+func TestConfigSplitPerTaskNormalize(t *testing.T) {
+	a := &App{}
+	cases := []struct {
+		in, want int
+	}{
+		{0, 16}, {1, 1}, {16, 16}, {32, 32}, {33, 16}, {-1, 16},
+	}
+	for _, tc := range cases {
+		c := defaultConfig()
+		c.SplitPerTask = tc.in
+		a.normalize(&c)
+		if c.SplitPerTask != tc.want {
+			t.Errorf("SplitPerTask %d normalized to %d, want %d", tc.in, c.SplitPerTask, tc.want)
+		}
+	}
+}
+
 func TestConfigBTPortNormalize(t *testing.T) {
 	a := &App{}
 	for in, want := range map[int]int{0: 0, 6881: 6881, 65535: 65535, 80: 0, -1: 0, 70000: 0} {
