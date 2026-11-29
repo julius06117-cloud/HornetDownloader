@@ -12,7 +12,7 @@ It started as a personal gift for the owner's wife, so polish and "it just works
 - Ships as **one portable `HornetDownloader.exe`** (windows/amd64, `CGO_ENABLED=0`) plus the console companion `hdl.exe`, zipped as `dist\HornetDownloader-win64.zip`. Install path: `%LOCALAPPDATA%\Programs\HornetDownloader`.
 - Three download engines: **aria2** (embedded `aria2c.exe` 1.37.0, JSON-RPC), **BitTorrent** (pure-Go `github.com/anacrolix/torrent`), **yt-dlp** (sidecar process, downloaded on first use).
 - UI: single-page `web/index.html` served on `http://127.0.0.1:16801`, shown in a WebView2 window (fallback: Edge app window via `--browser`).
-- Go module name: `hornetdl`; Go 1.26 (built with **go1.26.10** via the `toolchain` line in `go.mod`); current version v1.5.6.
+- Go module name: `hornetdl`; Go 1.26 (built with **go1.26.10** via the `toolchain` line in `go.mod`); current version v1.5.7.
 
 ## Repository map
 

@@ -13,7 +13,7 @@ func TestStepStartupRecheck(t *testing.T) {
 		task := &btTask{sawData: true, openedWithData: false, speed: 0}
 		ticks(task, 1, 5)
 		if task.checking || task.startupRecheck {
-			t.Fatalf("new download hashing 1 piece: %+v", *task)
+			t.Fatalf("new download hashing 1 piece: checking=%v startup=%v", task.checking, task.startupRecheck)
 		}
 		task = &btTask{sawData: true, openedWithData: false, speed: 0}
 		ticks(task, 20, 5)
@@ -80,7 +80,7 @@ func TestStepStartupRecheck(t *testing.T) {
 		}
 		stepStartupRecheck(task, 0)
 		if task.checking || task.startupRecheck || !task.recheckDecided {
-			t.Fatalf("pending 0 should clear recheck: %+v", *task)
+			t.Fatalf("pending 0 should clear recheck: checking=%v startup=%v decided=%v", task.checking, task.startupRecheck, task.recheckDecided)
 		}
 		task.speed = 0
 		ticks(task, 12, 5)

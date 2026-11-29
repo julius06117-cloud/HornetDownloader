@@ -3,7 +3,18 @@
 Run on a real Windows 10/11 x64 machine before every release (`.\build.ps1`, then install and exercise the build).
 Test only with content you are allowed to download (Debian images are used below). Tests and QA never open ports beyond loopback except the BitTorrent listener.
 
-Last Windows run: **v1.5.4**, 2026-10-25 (Asia/Shanghai), Windows 11 x64, **Go 1.26.10** (`go.mod` toolchain). **v1.5.5 / v1.5.6 have not had a Windows QA pass** — the rows below are Linux `go test` / UI script / cross-build only. Do not treat that as a full Windows self-QA; run the matrix again on Windows after `.\build.ps1`.
+Last Windows run: **v1.5.4**, 2026-10-25 (Asia/Shanghai), Windows 11 x64, **Go 1.26.10** (`go.mod` toolchain). **v1.5.5 / v1.5.6 / v1.5.7 have not had a Windows QA pass** — the rows below are Linux `go test` / UI script / cross-build only. Do not treat that as a full Windows self-QA; run the matrix again on Windows after `.\build.ps1`.
+
+## v1.5.7 results
+
+| # | Area | Check | Result | Notes |
+|---|------|-------|--------|-------|
+| E1 | BT recheck | 「校验续传」只在打开时已有遗留数据的启动再哈希出现，新下载/下载中速度波动不误报 | PASS (Linux) | `TestStepStartupRecheck`, `TestBTRecheckHintNotShownDuringNormalDownload` |
+| E2 | UX / UI | 选择操作、寻找节点中、首次启动、剪贴板 peek/ack、排序冻结与添加时间、已暂停/已停止、名称筛选、不支持链接 | PASS (Linux) | `node scripts/ui_ops_check.mjs`, plus inbox / firstrun / unsupported / tray notify tests. Not opened in WebView2 |
+| E3 | Build | `go vet ./...`, `go test ./...` | PASS (Linux) | Windows `.\build.ps1` **not run** |
+| E4 | Build | Linux `bash ./build.sh` cross-compile (windows/amd64) | PENDING | Record zip SHA256 after the published build. Not a Windows-built release |
+| E5 | Manual | Windows UI: 选择操作、校验续传、寻找节点、首次启动、托盘通知、排序与侧栏 | NOT RUN | Needs a Windows machine |
+| E6 | Release | GitHub Release zip / exe / hdl / install.ps1 / SHA256SUMS / release.json | PENDING | Tag `v1.5.7` after publish |
 
 ## v1.5.6 results
 
