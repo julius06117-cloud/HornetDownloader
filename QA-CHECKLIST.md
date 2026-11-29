@@ -3,7 +3,18 @@
 Run on a real Windows 10/11 x64 machine before every release (`.\build.ps1`, then install and exercise the build).
 Test only with content you are allowed to download (Debian images are used below). Tests and QA never open ports beyond loopback except the BitTorrent listener.
 
-Last Windows run: **v1.5.4**, 2026-10-25 (Asia/Shanghai), Windows 11 x64, **Go 1.26.10** (`go.mod` toolchain). **v1.5.5 has not had a Windows QA pass** — the rows below are Linux `go test` / UI script only. Do not ship from that alone; run the v1.5.4 matrix again on Windows after `.\build.ps1`.
+Last Windows run: **v1.5.4**, 2026-10-25 (Asia/Shanghai), Windows 11 x64, **Go 1.26.10** (`go.mod` toolchain). **v1.5.5 / v1.5.6 have not had a Windows QA pass** — the rows below are Linux `go test` / UI script / cross-build only. Do not treat that as a full Windows self-QA; run the matrix again on Windows after `.\build.ps1`.
+
+## v1.5.6 results
+
+| # | Area | Check | Result | Notes |
+|---|------|-------|--------|-------|
+| D1 | UI list | Filename-first task names; clickable column sort (name/size/progress/speed/ETA/status) | PASS (Linux) | Covered by merged PR #3 + `node scripts/ui_ops_check.mjs`. Not opened in WebView2 |
+| D2 | Speed | BT dial/peer budget + aria2 HTTP segment/cache tunings present; honest Xunlei P2SP note in docs | PASS (Linux) | Merged PR #4; README.zh-CN / release notes |
+| D3 | Build | `go vet ./...`, `go test ./...` | PASS (Linux) | Windows `.\build.ps1` **not run** |
+| D4 | Build | Linux `bash ./build.sh` cross-compile (windows/amd64) | PASS | zip SHA256 `ff0b403aa8fef90de5c48df5cd09d897418a57130f538d74e9d805d89b8d73ef`. Not a Windows-built release |
+| D5 | Manual | Windows UI: sort columns, filename visibility, BT/HTTP speed smoke | NOT RUN | Needs a Windows machine |
+| D6 | Release | GitHub Release zip / exe / hdl / install.ps1 / SHA256SUMS / release.json | PASS | Tag `v1.5.6` published from Linux cross-build |
 
 ## v1.5.5 results
 

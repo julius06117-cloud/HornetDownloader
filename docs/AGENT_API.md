@@ -4,7 +4,7 @@ HornetDownloader is an **agent-first Windows downloader**: one portable exe that
 
 - Engines: aria2 (HTTP/FTP), pure-Go BitTorrent (magnet / .torrent), yt-dlp (video sites).
 - Everything is local: UI/API bind to `127.0.0.1:16801`; embedded aria2c RPC is loopback-only.
-- Version covered here: **v1.5.5**. Machine-readable summary: `hdl help --json`.
+- Version covered here: **v1.5.6**. Machine-readable summary: `hdl help --json`.
 
 ## 1. Install (Windows x64)
 
@@ -83,13 +83,13 @@ common: --data-dir D (default %APPDATA%\HornetDownloader)  --port N  --no-start
 - **Autostart:** if the app is not running, the CLI starts it headless (`HornetDownloader.exe --no-window`: no window, no focus steal, tray-less) and waits up to 45 s for the API. `--no-start` disables this (exit 3 instead). If the user later opens the GUI, it attaches to the running instance.
 - The exe is found via `HORNETDL_EXE`, then next to `hdl.exe`, then `%LOCALAPPDATA%\Programs\HornetDownloader\`.
 
-### Version (v1.5.5)
+### Version (v1.5.6)
 
 `hdl version` (also `hdl --version`) prints the hdl version, the version of the running app (it **never starts** the app; `not running` otherwise), the Go toolchain and the git commit the binary was built from. It always exits 0.
 
 ```
-hdl     1.5.5
-app     1.5.5 (running, pid 1234, port 16801)
+hdl     1.5.6
+app     1.5.6 (running, pid 1234, port 16801)
 go      go1.26.10
 commit  0123456789ab 2026-10-25T08:00:00Z
 os      windows/amd64
@@ -99,9 +99,9 @@ os      windows/amd64
 
 ```json
 {
-  "hdl": "1.5.5",
+  "hdl": "1.5.6",
   "build": {"go": "go1.26.10", "commit": "<full sha>", "commitTime": "2026-10-25T08:00:00Z", "modified": false, "os": "windows", "arch": "amd64"},
-  "app": {"running": true, "version": "1.5.5", "go": "go1.26.10", "commit": "<full sha>", "pid": 1234, "port": 16801}
+  "app": {"running": true, "version": "1.5.6", "go": "go1.26.10", "commit": "<full sha>", "pid": 1234, "port": 16801}
 }
 ```
 
