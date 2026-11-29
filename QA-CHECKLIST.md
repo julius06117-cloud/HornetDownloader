@@ -12,9 +12,9 @@ Last Windows run: **v1.5.4**, 2026-10-25 (Asia/Shanghai), Windows 11 x64, **Go 1
 | D1 | UI list | Filename-first task names; clickable column sort (name/size/progress/speed/ETA/status) | PASS (Linux) | Covered by merged PR #3 + `node scripts/ui_ops_check.mjs`. Not opened in WebView2 |
 | D2 | Speed | BT dial/peer budget + aria2 HTTP segment/cache tunings present; honest Xunlei P2SP note in docs | PASS (Linux) | Merged PR #4; README.zh-CN / release notes |
 | D3 | Build | `go vet ./...`, `go test ./...` | PASS (Linux) | Windows `.\build.ps1` **not run** |
-| D4 | Build | Linux `bash ./build.sh` cross-compile (windows/amd64) | PASS | zip SHA256 `faead9c9b6f0d8903c48ecf1fdcb9f527c248f900e40004fda266b54321b067c`. Not a Windows-built release |
+| D4 | Build | Linux `bash ./build.sh` cross-compile (windows/amd64) | PASS | zip SHA256 `e5acd415299014a48676f30ff88b5e9c0c3c6628cd5be7f214a1a95a00934866`. Not a Windows-built release |
 | D5 | Manual | Windows UI: sort columns, filename visibility, BT/HTTP speed smoke | NOT RUN | Needs a Windows machine |
-| D6 | Release | GitHub Release zip / exe / hdl / install.ps1 / SHA256SUMS / release.json | PASS | Tag `v1.5.6` published from Linux cross-build |
+| D6 | Release | GitHub Release zip / exe / hdl / install.ps1 / SHA256SUMS / release.json | PASS | Tag `v1.5.6` published from Linux cross-build (commit `8639516`) |
 
 ## v1.5.5 results
 
