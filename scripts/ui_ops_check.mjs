@@ -133,4 +133,8 @@ if (!html.includes('class="fname"') || !html.includes("th.sortable") || !html.in
   console.error("FAIL missing fname/sortable markup in index.html");
   process.exit(1);
 }
+if (!html.includes("main .name .tag.eng{display:none}") || !html.includes("nameTip")) {
+  console.error("FAIL list should hide engine badge and keep engine in nameTip");
+  process.exit(1);
+}
 console.log("ok sort+fname");
