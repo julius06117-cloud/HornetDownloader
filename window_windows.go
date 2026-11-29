@@ -273,3 +273,20 @@ func revealInFolder(p string) error {
 	cmd.SysProcAttr = &syscall.SysProcAttr{CmdLine: line}
 	return cmd.Start()
 }
+
+func openFile(p string) error {
+	p = filepath.Clean(p)
+	fi, err := os.Stat(p)
+	if err != nil {
+		return errors.New("文件不存在")
+	}
+	if fi.IsDir() {
+		return revealInFolder(p)
+	}
+	cmd := exec.Command("cmd")
+	cmd.SysProcAttr = &syscall.SysProcAttr{
+		HideWindow: true,
+		CmdLine:    fmt.Sprintf(`cmd /c start "" "%s"`, p),
+	}
+	return cmd.Start()
+}

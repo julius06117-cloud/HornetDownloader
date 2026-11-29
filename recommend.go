@@ -192,3 +192,44 @@ func resolveEngine(requested, uri, defaultPref string) (string, error) {
 	}
 	return "", fmt.Errorf("未知下载引擎：%s", requested)
 }
+
+// unsupportedLinkReason 识别本程序明确不支持的链接（迅雷、ed2k、常见网盘）。
+// 返回空字符串表示可以继续走现有引擎路由。
+func unsupportedLinkReason(raw string) string {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return ""
+	}
+	low := strings.ToLower(raw)
+	if strings.HasPrefix(low, "thunder://") || strings.HasPrefix(low, "thunderx://") || strings.HasPrefix(low, "flashget://") || strings.HasPrefix(low, "qqdl://") {
+		return "不支持迅雷/第三方专用链接（thunder://）。请改用 http、https、磁力或 .torrent"
+	}
+	if strings.HasPrefix(low, "ed2k://") {
+		return "不支持 ed2k 链接。请改用 http、https、磁力或 .torrent"
+	}
+	u, err := url.Parse(raw)
+	if err != nil || u.Host == "" {
+		return ""
+	}
+	host := strings.ToLower(u.Hostname())
+	for _, h := range cloudDiskHosts {
+		if host == h || strings.HasSuffix(host, "."+h) {
+			return "暂不支持网盘链接（百度网盘等）。请下载到本地后再添加，或使用 http/https 直链、磁力、.torrent"
+		}
+	}
+	return ""
+}
+
+// cloudDiskHosts：常见网盘网页（不是文件直链）。
+var cloudDiskHosts = []string{
+	"pan.baidu.com", "yun.baidu.com", "wu.baidu.com",
+	"alipan.com", "aliyundrive.com", "www.aliyundrive.com",
+	"115.com", "115cdn.com", "anxia.com",
+	"quark.cn", "pan.quark.cn",
+	"weiyun.com", "share.weiyun.com",
+	"caiyun.139.com", "yun.139.com",
+	"cloud.189.cn", "h5.cloud.189.cn",
+	"lanzou.com", "lanzoui.com", "lanzoux.com",
+	"123pan.com", "www.123pan.com",
+	"jianguoyun.com",
+}

@@ -22,15 +22,20 @@ const (
 	wmContextMenu   = 0x007B
 	trayIconUID     = 1
 	nimAdd          = 0x00000000
+	nimModify       = 0x00000001
 	nimDelete       = 0x00000002
 	nifMessage      = 0x00000001
 	nifIcon         = 0x00000002
 	nifTip          = 0x00000004
+	nifInfo         = 0x00000010
 	nifShowTip      = 0x00000080
+	niifInfo        = 0x00000001
+	niifError       = 0x00000003
 	tpmRightButton  = 0x0002
 	tpmReturnCmd    = 0x0100
 	idTrayShow      = 1001
 	idTrayExit      = 1002
+	idTrayOpenLast  = 1003
 	swHide          = 0
 	swRestore       = 9
 	swShow          = 5
@@ -97,14 +102,16 @@ var (
 
 // winHost 管理主窗口关闭拦截与系统托盘。
 type winHost struct {
-	app        *App
-	hwnd       windows.HWND
-	origProc   uintptr
-	icon       windows.Handle
-	trayAdded  atomic.Bool
-	mu         sync.Mutex
-	subclassed bool
-	showCh     chan struct{} // 浏览器模式：托盘点「显示」时通知
+	app          *App
+	hwnd         windows.HWND
+	origProc     uintptr
+	icon         windows.Handle
+	trayAdded    atomic.Bool
+	mu           sync.Mutex
+	subclassed   bool
+	showCh       chan struct{} // 浏览器模式：托盘点「显示」时通知
+	lastComplete string
+	tipText      string
 }
 
 var activeHost atomic.Pointer[winHost]
@@ -190,6 +197,50 @@ func (h *winHost) addTray() {
 		return
 	}
 	h.trayAdded.Store(true)
+	h.registerHooks()
+}
+
+func (h *winHost) registerHooks() {
+	registerTrayHooks(&trayHooks{
+		updateTip:       h.updateTip,
+		balloon:         h.showBalloon,
+		setLastComplete: h.setLastComplete,
+	})
+}
+
+func (h *winHost) setLastComplete(path string) {
+	h.mu.Lock()
+	h.lastComplete = path
+	h.mu.Unlock()
+}
+
+func utf16Copy(dst []uint16, s string) {
+	u, _ := windows.UTF16FromString(s)
+	if len(u) > len(dst) {
+		u = append(u[:len(dst)-1], 0)
+	}
+	copy(dst, u)
+}
+
+func (h *winHost) updateTip(text string) {
+	if !h.trayAdded.Load() || h.hwnd == 0 {
+		return
+	}
+	h.mu.Lock()
+	h.tipText = text
+	nid := h.makeNidLocked(false, "", "", false)
+	h.mu.Unlock()
+	procShellNotifyIconW.Call(nimModify, uintptr(unsafe.Pointer(nid)))
+}
+
+func (h *winHost) showBalloon(title, info string, fail bool) {
+	if !h.trayAdded.Load() || h.hwnd == 0 {
+		return
+	}
+	h.mu.Lock()
+	nid := h.makeNidLocked(true, title, info, fail)
+	h.mu.Unlock()
+	procShellNotifyIconW.Call(nimModify, uintptr(unsafe.Pointer(nid)))
 }
 
 func (h *winHost) removeTray() {
@@ -201,6 +252,10 @@ func (h *winHost) removeTray() {
 }
 
 func (h *winHost) makeNid() *notifyIconData {
+	return h.makeNidLocked(false, "", "", false)
+}
+
+func (h *winHost) makeNidLocked(balloon bool, title, info string, fail bool) *notifyIconData {
 	nid := &notifyIconData{
 		Hwnd:             h.hwnd,
 		UID:              trayIconUID,
@@ -210,8 +265,21 @@ func (h *winHost) makeNid() *notifyIconData {
 		UVersion:         4,
 	}
 	nid.CbSize = uint32(unsafe.Sizeof(*nid))
-	tip, _ := windows.UTF16FromString(appTitle)
-	copy(nid.SzTip[:], tip)
+	tip := h.tipText
+	if tip == "" {
+		tip = appTitle
+	}
+	utf16Copy(nid.SzTip[:], tip)
+	if balloon {
+		nid.UFlags |= nifInfo
+		utf16Copy(nid.SzInfoTitle[:], title)
+		utf16Copy(nid.SzInfo[:], info)
+		if fail {
+			nid.DwInfoFlags = niifError
+		} else {
+			nid.DwInfoFlags = niifInfo
+		}
+	}
 	return nid
 }
 
@@ -249,6 +317,13 @@ func (h *winHost) popupMenu() {
 	showT, _ := windows.UTF16PtrFromString("显示主窗口")
 	exitT, _ := windows.UTF16PtrFromString("退出")
 	procAppendMenuW.Call(menu, 0, idTrayShow, uintptr(unsafe.Pointer(showT)))
+	h.mu.Lock()
+	last := h.lastComplete
+	h.mu.Unlock()
+	if last != "" {
+		openT, _ := windows.UTF16PtrFromString("打开刚完成的文件")
+		procAppendMenuW.Call(menu, 0, idTrayOpenLast, uintptr(unsafe.Pointer(openT)))
+	}
 	procAppendMenuW.Call(menu, 0, idTrayExit, uintptr(unsafe.Pointer(exitT)))
 	var pt point
 	procGetCursorPos.Call(uintptr(unsafe.Pointer(&pt)))
@@ -258,6 +333,13 @@ func (h *winHost) popupMenu() {
 	switch cmd {
 	case idTrayShow:
 		h.onShow()
+	case idTrayOpenLast:
+		h.mu.Lock()
+		last := h.lastComplete
+		h.mu.Unlock()
+		if last != "" {
+			_ = openFile(last)
+		}
 	case idTrayExit:
 		h.requestQuit()
 	}

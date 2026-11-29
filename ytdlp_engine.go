@@ -32,19 +32,20 @@ type YTDLPEngine struct {
 }
 
 type ytTask struct {
-	gid     string
-	url     string
-	dir     string
-	status  string
-	errMsg  string
-	title   string
-	total   int64
-	done    int64
-	speed   int64
-	cmd     *exec.Cmd
-	cancel  context.CancelFunc
-	addedAt time.Time
-	outPath string
+	gid       string
+	url       string
+	dir       string
+	status    string
+	errMsg    string
+	title     string
+	total     int64
+	done      int64
+	speed     int64
+	cmd       *exec.Cmd
+	cancel    context.CancelFunc
+	addedAt   time.Time
+	outPath   string
+	preparing bool // 首次使用：正在下载 yt-dlp 本体
 }
 
 func StartYTDLPEngine(appData string, cfgFn func() Config) *YTDLPEngine {
@@ -107,7 +108,7 @@ func (e *YTDLPEngine) Ensure() (string, error) {
 		return exe, nil
 	}
 	if !runtimeIsWindows {
-		return "", fmt.Errorf("未找到 yt-dlp，请安装到 PATH 或放到 %s", e.binDir)
+		return "", fmt.Errorf("未找到 yt-dlp，请安装到 PATH 或放到 %%APPDATA%%/HornetDownloader/bin/（目录：%s）", e.binDir)
 	}
 	_ = os.MkdirAll(e.binDir, 0700)
 	dest := filepath.Join(e.binDir, "yt-dlp.exe")
@@ -127,7 +128,7 @@ func (e *YTDLPEngine) Ensure() (string, error) {
 		log.Printf("yt-dlp 已就绪: %s", dest)
 		return dest, nil
 	}
-	return "", fmt.Errorf("无法自动下载 yt-dlp（%v）。请手动将 yt-dlp.exe 放到 %s 后重试", last, e.binDir)
+	return "", fmt.Errorf("无法自动下载 yt-dlp（%v）。请手动将 yt-dlp.exe 放到 %%APPDATA%%\\HornetDownloader\\bin\\ 后重试（目录：%s）", last, e.binDir)
 }
 
 func downloadFile(url, dest string, timeout time.Duration) error {
@@ -169,18 +170,61 @@ func (e *YTDLPEngine) AddURL(uri, dir string) (string, error) {
 	if dir == "" {
 		dir = e.cfgFn().DownloadDir
 	}
-	exe, err := e.Ensure()
-	if err != nil {
-		return "", err
-	}
 	_ = os.MkdirAll(dir, 0755)
 	gid := "yt-" + randHex(8)
-	ctx, cancel := context.WithCancel(context.Background())
 	task := &ytTask{
-		gid: gid, url: uri, dir: dir, status: "active",
-		title: uri, addedAt: time.Now(), cancel: cancel,
+		gid: gid, url: uri, dir: dir, status: "waiting",
+		title: uri, addedAt: time.Now(),
 	}
-	// 输出模板
+	if exe := e.findExe(); exe != "" {
+		e.exe = exe
+		if err := e.launchTask(task, exe); err != nil {
+			return "", err
+		}
+		return gid, nil
+	}
+	task.errMsg = "正在下载 yt-dlp…"
+	task.preparing = true
+	e.mu.Lock()
+	e.tasks[gid] = task
+	e.mu.Unlock()
+	go e.ensureAndLaunch(task)
+	return gid, nil
+}
+
+func (e *YTDLPEngine) ensureAndLaunch(task *ytTask) {
+	exe, err := e.Ensure()
+	e.mu.Lock()
+	if e.tasks[task.gid] != task {
+		e.mu.Unlock()
+		return
+	}
+	if err != nil {
+		task.preparing = false
+		task.status = "error"
+		task.errMsg = err.Error()
+		e.mu.Unlock()
+		return
+	}
+	task.errMsg = ""
+	task.preparing = false
+	e.mu.Unlock()
+	if err := e.launchTask(task, exe); err != nil {
+		e.mu.Lock()
+		if e.tasks[task.gid] == task {
+			task.status = "error"
+			if task.errMsg == "" {
+				task.errMsg = err.Error()
+			}
+			task.preparing = false
+		}
+		e.mu.Unlock()
+	}
+}
+
+func (e *YTDLPEngine) launchTask(task *ytTask, exe string) error {
+	ctx, cancel := context.WithCancel(context.Background())
+	dir := task.dir
 	outTmpl := filepath.Join(dir, "%(title).200B [%(id)s].%(ext)s")
 	args := []string{
 		"--newline",
@@ -189,25 +233,43 @@ func (e *YTDLPEngine) AddURL(uri, dir string) (string, error) {
 		"--encoding", "utf-8", // 否则在中文 Windows 上按 GBK 输出，错误信息会乱码
 		"-o", outTmpl,
 		"--progress-template", "download:{\"pct\":\"%(progress._percent_str)s\",\"spd\":\"%(progress._speed_str)s\",\"eta\":\"%(progress._eta_str)s\",\"total\":\"%(progress._total_bytes_str)s\",\"done\":\"%(progress._downloaded_bytes_str)s\"}",
-		uri,
+		task.url,
 	}
 	cmd := exec.CommandContext(ctx, exe, args...)
 	cmd.Dir = dir
 	prepareChild(cmd)
-	stdout, _ := cmd.StdoutPipe()
-	stderr, _ := cmd.StderrPipe()
+	stdout, err := cmd.StdoutPipe()
+	if err != nil {
+		cancel()
+		return fmt.Errorf("启动 yt-dlp 失败: %v", err)
+	}
+	stderr, err := cmd.StderrPipe()
+	if err != nil {
+		cancel()
+		return fmt.Errorf("启动 yt-dlp 失败: %v", err)
+	}
 	if err := cmd.Start(); err != nil {
 		cancel()
-		return "", fmt.Errorf("启动 yt-dlp 失败: %v", err)
+		return fmt.Errorf("启动 yt-dlp 失败: %v", err)
 	}
 	attachChild(cmd)
-	task.cmd = cmd
 	e.mu.Lock()
-	e.tasks[gid] = task
+	if existing, ok := e.tasks[task.gid]; ok && existing != task {
+		e.mu.Unlock()
+		cancel()
+		_ = cmd.Process.Kill()
+		return fmt.Errorf("任务已不存在")
+	}
+	task.cancel = cancel
+	task.cmd = cmd
+	task.status = "active"
+	task.preparing = false
+	e.tasks[task.gid] = task
 	e.mu.Unlock()
 	go e.consume(task, io.MultiReader(stdout, stderr))
+	gid := task.gid
 	go func() {
-		err := cmd.Wait()
+		waitErr := cmd.Wait()
 		e.mu.Lock()
 		defer e.mu.Unlock()
 		if e.tasks[gid] != task {
@@ -220,10 +282,10 @@ func (e *YTDLPEngine) AddURL(uri, dir string) (string, error) {
 			}
 			return
 		}
-		if err != nil {
+		if waitErr != nil {
 			task.status = "error"
 			if task.errMsg == "" {
-				task.errMsg = err.Error()
+				task.errMsg = waitErr.Error()
 			}
 			return
 		}
@@ -240,7 +302,7 @@ func (e *YTDLPEngine) AddURL(uri, dir string) (string, error) {
 			task.done = 1
 		}
 	}()
-	return gid, nil
+	return nil
 }
 
 var (
@@ -439,6 +501,13 @@ func (e *YTDLPEngine) ListSnapshots() []map[string]any {
 			}},
 			"engine": EngineYTDLP, "engineLabel": e.Label(),
 			"errorMessage": t.errMsg, "errorCode": "",
+			"addedAt": t.addedAt.UnixMilli(),
+		}
+		if t.preparing {
+			m["ytPreparing"] = true
+			if t.errMsg == "" {
+				m["errorMessage"] = "正在下载 yt-dlp…"
+			}
 		}
 		out = append(out, m)
 	}

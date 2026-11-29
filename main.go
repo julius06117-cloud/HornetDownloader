@@ -60,6 +60,8 @@ type Config struct {
 	UserAgentFallback string `json:"userAgentFallback"`
 	// ClipboardWatch：监视剪贴板里新出现的下载链接并询问是否添加。
 	ClipboardWatch bool `json:"clipboardWatch"`
+	// TrayNotify：任务完成或失败时弹出系统托盘通知。关闭到托盘时尤其有用。
+	TrayNotify bool `json:"trayNotify"`
 }
 
 // defaultUserAgent 如实标明客户端（不伪装浏览器）。
@@ -98,6 +100,7 @@ func defaultConfig() Config {
 		FileAllocation: "auto",
 		DefaultEngine:  EngineAuto,
 		ClipboardWatch: true,
+		TrayNotify:     true,
 
 		UserAgentFallback: defaultUserAgentFallback,
 	}
@@ -133,6 +136,7 @@ type App struct {
 	meta      *taskMetaStore
 	guardKick chan struct{}
 	clipSeen  clipSeenSet
+	noteWatch *notifyWatch
 
 	// 测试钩子：非 nil 时替代真实引擎添加
 	addURLHook     func(eng, uri, dir string, selectBT bool) (string, error)
@@ -156,7 +160,9 @@ func randHex(n int) string {
 
 func (a *App) loadConfig() {
 	a.cfg = defaultConfig()
+	configExisted := false
 	if b, err := os.ReadFile(a.cfgPath); err == nil {
+		configExisted = true
 		_ = json.Unmarshal(b, &a.cfg)
 		// 旧配置没有 closeToTray 字段时保持默认开启
 		var raw map[string]json.RawMessage
@@ -167,12 +173,20 @@ func (a *App) loadConfig() {
 			if _, ok := raw["clipboardWatch"]; !ok {
 				a.cfg.ClipboardWatch = true
 			}
+			if _, ok := raw["trayNotify"]; !ok {
+				a.cfg.TrayNotify = true
+			}
 			if _, ok := raw["userAgentFallback"]; !ok {
 				a.cfg.UserAgentFallback = defaultUserAgentFallback
 			}
 		}
 	}
 	a.normalize(&a.cfg)
+	// 升级上来的用户已经有配置：视为完成首次引导，避免更新后突然弹向导。
+	// 全新安装（还没有 config.json）由界面展示一次首次运行说明。
+	if configExisted {
+		markFirstRunDone(a.dataDir)
+	}
 }
 
 func (a *App) normalize(c *Config) {
@@ -427,8 +441,7 @@ func main() {
 	goLoop("clipboard", app.quit, app.watchClipboard)
 	goLoop("memHeartbeat", app.quit, app.memHeartbeat)
 	app.startPprof(pprofAddr(*pprofFlag))
-	// 首次运行自动尝试注册关联（失败不影响使用）
-	goSafe("assoc", func() { tryRegisterAssociationsOnce(dataDir) })
+	// 不再静默接管 magnet/.torrent 关联；改由首次运行向导或设置里询问后再注册。
 	log.Println("界面地址:", app.uiURL)
 	if *noWindow {
 		fmt.Println("UI:", app.uiURL)
@@ -618,6 +631,41 @@ func (a *App) takeInbox() []inboxItem {
 	out := a.inbox
 	a.inbox = nil
 	return out
+}
+
+func (a *App) peekInbox() []inboxItem {
+	a.inboxMu.Lock()
+	defer a.inboxMu.Unlock()
+	out := make([]inboxItem, len(a.inbox))
+	copy(out, a.inbox)
+	return out
+}
+
+func inboxItemKey(it inboxItem) string {
+	return it.Kind + "|" + it.Value + "|" + it.Source + "|" + fmt.Sprintf("%d", it.AddedAt)
+}
+
+func (a *App) ackInbox(items []inboxItem) int {
+	if len(items) == 0 {
+		return 0
+	}
+	drop := map[string]bool{}
+	for _, it := range items {
+		drop[inboxItemKey(it)] = true
+	}
+	a.inboxMu.Lock()
+	defer a.inboxMu.Unlock()
+	kept := a.inbox[:0]
+	n := 0
+	for _, it := range a.inbox {
+		if drop[inboxItemKey(it)] {
+			n++
+			continue
+		}
+		kept = append(kept, it)
+	}
+	a.inbox = kept
+	return n
 }
 
 func forwardInbox(port int, token string, items []inboxItem) {

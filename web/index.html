@@ -20,7 +20,7 @@ button.danger{color:var(--err)}
 button:disabled{opacity:.5;cursor:default}
 input,textarea,select{font:inherit;border:1px solid var(--line);border-radius:6px;padding:6px 8px;color:var(--text);background:#fff;user-select:text}
 input:focus,textarea:focus{outline:none;border-color:var(--pri)}
-#app{display:grid;grid-template-columns:190px 1fr;grid-template-rows:56px 1fr 30px;height:100%}
+#app{display:grid;grid-template-columns:190px 1fr;grid-template-rows:56px auto 1fr 30px;height:100%}
 header{grid-column:1/3;display:flex;align-items:center;gap:8px;padding:0 16px;background:var(--panel);border-bottom:1px solid var(--line)}
 .logo{font-weight:700;font-size:17px;margin-right:18px;display:flex;align-items:center;gap:8px}
 .logo i{width:26px;height:26px;border-radius:7px;background:linear-gradient(135deg,#2f6bff,#22c1c3);display:inline-block;position:relative}
@@ -32,7 +32,7 @@ aside{background:var(--panel);border-right:1px solid var(--line);padding:12px 8p
 .nav:hover{background:#f3f5f9}
 .nav.on{background:var(--pri2);color:var(--pri);font-weight:600}
 .nav b{font-weight:400;color:var(--sub);font-size:12px}
-.srcf{display:flex;align-items:center;gap:8px;padding:12px 12px 0;margin-top:8px;border-top:1px solid #eef0f4}
+.srcf{display:flex;align-items:center;flex-wrap:wrap;gap:8px;padding:12px 12px 0;margin-top:8px;border-top:1px solid #eef0f4}
 .srcf select{flex:1;min-width:0;width:100%}
 .srcf label{white-space:nowrap}
 .agtag{display:inline-block;flex:none;font-size:11px;line-height:16px;padding:0 5px;border-radius:4px;background:#efe9ff;color:#6a3fd1}
@@ -126,8 +126,9 @@ main .name .tag.eng{display:none}
   main table col:nth-child(4){width:112px!important}
   main table col:nth-child(5){width:80px!important}
   main table col:nth-child(7){width:100px!important}
-  main table col:nth-child(8){width:150px!important}
-  main table col:nth-child(6),main table th:nth-child(6),main table td:nth-child(6){display:none}
+  main table col:nth-child(9){width:150px!important}
+  main table col:nth-child(6),main table th:nth-child(6),main table td:nth-child(6),
+  main table col:nth-child(8),main table th:nth-child(8),main table td:nth-child(8){display:none}
   td,th{padding-left:7px;padding-right:7px}
   .row label.k{width:96px}
 }
@@ -143,6 +144,16 @@ main .name .tag.eng{display:none}
   #detBody{max-height:44vh}
   .flist{max-height:40vh}
 }
+
+.settabs{display:flex;gap:4px;margin:0 0 12px;flex-wrap:wrap}
+.settabs button.on{background:var(--pri2);border-color:var(--pri);color:var(--pri);font-weight:600}
+.setpane{display:none}
+.setpane.on{display:block}
+#peerBanner{grid-column:1/3;margin:0;padding:8px 16px;background:#fff6e5;border-bottom:1px solid #f0d8a8;color:#7a5a10;font-size:13px;display:none;align-items:center;gap:10px;flex-wrap:wrap}
+#peerBanner.on{display:flex}
+#peerBanner .grow{flex:1}
+#nameFilter{width:100%;margin:10px 0 0;box-sizing:border-box}
+.navrow{padding:0 4px}
 </style>
 </head>
 <body>
@@ -153,6 +164,7 @@ main .name .tag.eng{display:none}
     <button id="btnTorrent">打开种子</button>
     <button id="btnStart">开始</button>
     <button id="btnPause">暂停</button>
+    <button id="btnPauseAll">全部暂停</button>
     <button id="btnRetry">重新开始</button>
     <button id="btnDel" class="danger">删除</button>
     <div class="loveq" id="loveq" title=""></div>
@@ -161,10 +173,16 @@ main .name .tag.eng{display:none}
   </header>
   <aside>
     <div class="nav on" data-v="dl">正在下载 <b id="cDl">0</b></div>
+    <div class="nav" data-v="paused">已暂停 <b id="cPaused">0</b></div>
     <div class="nav" data-v="done">已完成 <b id="cDone">0</b></div>
+    <div class="nav" data-v="stopped">已停止 <b id="cStopped">0</b></div>
     <div class="nav" data-v="err">失败 <b id="cErr">0</b></div>
-    <div class="srcf"><label class="hint" for="srcSel">来源</label><select id="srcSel" title="按添加来源筛选：自己在界面添加的，或脚本 / 编程助手（命令行、/api/v1）添加的"><option value="all">全部</option><option value="user">我添加的</option><option value="agent">Agent 添加的</option></select></div>
+    <div class="nav" data-v="all">全部 <b id="cAll">0</b></div>
+    <div class="srcf"><label class="hint" for="srcSel">来源</label><select id="srcSel" title="按添加来源筛选：自己在界面添加的，或脚本 / 编程助手（命令行、/api/v1）添加的"><option value="all">全部</option><option value="user">我添加的</option><option value="agent">Agent 添加的</option></select>
+    <input type="search" id="nameFilter" placeholder="筛选文件名" title="按名称过滤当前列表">
+    </div>
   </aside>
+  <div id="peerBanner"><span class="grow" id="peerBannerText"></span><button type="button" id="peerBannerSet">打开设置</button><button type="button" id="peerBannerDismiss">不再提示</button></div>
   <main id="main"></main>
   <footer><span id="fDir"></span><span class="grow"></span><span id="fConn">正在连接下载引擎…</span></footer>
 </div>
@@ -221,56 +239,98 @@ main .name .tag.eng{display:none}
   <div class="ft"><button data-close>关闭</button></div>
 </div></div>
 
-<div class="mask" id="mSet"><div class="dlg">
+<div class="mask" id="mSet"><div class="dlg" style="width:680px">
   <h3>设置</h3>
   <div class="bd">
-    <div class="row"><label class="k">默认下载目录</label><input type="text" id="sDir"><button id="sDirPick">浏览…</button></div>
-    <div class="row"><label class="k">同时下载任务数</label><input type="number" id="sConc" min="1" max="50" style="max-width:100px"></div>
-    <div class="row"><label class="k">下载限速</label><input type="number" id="sDl" min="0" style="max-width:120px"> KB/s <span class="hint">0 为不限速</span></div>
-    <div class="row"><label class="k">上传限速</label><input type="number" id="sUl" min="0" style="max-width:120px"> KB/s <span class="hint">0 为不限速</span></div>
-    <div class="row"><label class="k">单任务连接数</label><input type="number" id="sSplit" min="1" max="32" style="max-width:100px"> <span class="hint">HTTP 多线程分段下载，1–32（默认 16）</span></div>
-    <div class="row"><label class="k">User-Agent</label><input type="text" id="sUA" placeholder="留空使用默认"> <span class="hint">HTTP 下载时的浏览器标识</span></div>
-    <div class="row"><label class="k">备用 User-Agent</label><input type="text" id="sUAFb" placeholder="Wget/1.21.4"> <span class="hint">遇到 403/418 时用它自动重试一次</span></div>
-    <div class="row"><label class="k">剪贴板</label><label><input type="checkbox" id="sClip"> 复制下载链接时提示（只提示新复制的链接）</label></div>
-    <div class="row"><label class="k">下完后做种</label><input type="number" id="sSeed" min="0" style="max-width:100px"> 分钟 <span class="hint">0 为下完立即停止做种</span></div>
-    <div class="row"><label class="k">种子/磁力</label><label><input type="checkbox" id="sPick"> 开始下载前先选择文件</label></div>
-    <div class="row"><label class="k">磁盘空间分配</label><select id="sAlloc"><option value="auto">自动（推荐）</option><option value="prealloc">预先分配（Windows 推荐，不卡界面）</option><option value="none">不预先分配</option><option value="trunc">仅设置文件长度</option></select></div>
-    <div class="row"><label class="k">默认引擎</label>
-      <select id="sEngine" style="max-width:260px">
-        <option value="auto">自动（按链接类型推荐）</option>
-        <option value="aria2">强制 aria2</option>
-        <option value="bt">强制 BitTorrent（仅磁力/种子）</option>
-        <option value="ytdlp">强制 yt-dlp（视频页）</option>
-      </select>
+    <div class="settabs" id="setTabs">
+      <button type="button" data-settab="basic" class="on">常用</button>
+      <button type="button" data-settab="engine">下载与引擎</button>
+      <button type="button" data-settab="net">网络与防火墙</button>
+      <button type="button" data-settab="adv">高级</button>
     </div>
-    <div class="row"><label class="k">关闭窗口</label><label><input type="checkbox" id="sTray"> 关闭窗口时最小化到托盘</label></div>
-    <div class="row" style="align-items:flex-start"><label class="k">额外 Tracker</label><textarea id="sTrk" rows="3" placeholder="每行一个，可留空（已内置公共 Tracker 列表）"></textarea></div>
-    <div class="row" style="align-items:flex-start"><label class="k">浏览器关联</label>
-      <div style="flex:1">
-        <div class="hint" id="sAssocHint">可将本程序设为 magnet: 协议和 .torrent 文件的默认打开方式。完整浏览器扩展暂未内置，Chrome/Edge 点磁力链接或「打开方式」即可调用本程序。</div>
-        <div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap">
-          <button type="button" id="sAssocReg">注册关联</button>
-          <button type="button" id="sAssocUnreg">取消关联</button>
-          <span class="hint" id="sAssocSt"></span>
+    <div class="setpane on" data-settab="basic">
+      <div class="row"><label class="k">默认下载目录</label><input type="text" id="sDir"><button id="sDirPick">浏览…</button></div>
+      <div class="row"><label class="k">同时下载任务数</label><input type="number" id="sConc" min="1" max="50" style="max-width:100px"></div>
+      <div class="row"><label class="k">关闭窗口</label><label><input type="checkbox" id="sTray"> 关闭窗口时最小化到托盘</label></div>
+      <div class="row"><label class="k">剪贴板</label><label><input type="checkbox" id="sClip"> 复制下载链接时提示（只提示新复制的链接）</label></div>
+      <div class="row"><label class="k">完成通知</label><label><input type="checkbox" id="sNotify"> 任务完成或失败时弹出系统通知</label></div>
+      <p class="hint" id="sVer"></p>
+    </div>
+    <div class="setpane" data-settab="engine">
+      <div class="row"><label class="k">下载限速</label><input type="number" id="sDl" min="0" style="max-width:120px"> KB/s <span class="hint">0 为不限速</span></div>
+      <div class="row"><label class="k">上传限速</label><input type="number" id="sUl" min="0" style="max-width:120px"> KB/s <span class="hint">0 为不限速</span></div>
+      <div class="row"><label class="k">单任务连接数</label><input type="number" id="sSplit" min="1" max="32" style="max-width:100px"> <span class="hint">HTTP 多线程分段下载，1–32（默认 16）</span></div>
+      <div class="row"><label class="k">下完后做种</label><input type="number" id="sSeed" min="0" style="max-width:100px"> 分钟 <span class="hint">0 为下完立即停止做种</span></div>
+      <div class="row"><label class="k">种子/磁力</label><label><input type="checkbox" id="sPick"> 开始下载前先选择文件</label></div>
+      <div class="row"><label class="k">磁盘空间分配</label><select id="sAlloc"><option value="auto">自动（推荐）</option><option value="prealloc">预先分配（Windows 推荐，不卡界面）</option><option value="none">不预先分配</option><option value="trunc">仅设置文件长度</option></select></div>
+      <div class="row"><label class="k">默认引擎</label>
+        <select id="sEngine" style="max-width:260px">
+          <option value="auto">自动（按链接类型推荐）</option>
+          <option value="aria2">强制 aria2</option>
+          <option value="bt">强制 BitTorrent（仅磁力/种子）</option>
+          <option value="ytdlp">强制 yt-dlp（视频页）</option>
+        </select>
+      </div>
+      <div class="row"><label class="k">User-Agent</label><input type="text" id="sUA" placeholder="留空使用默认"> <span class="hint">HTTP 下载时的浏览器标识</span></div>
+      <div class="row"><label class="k">备用 User-Agent</label><input type="text" id="sUAFb" placeholder="Wget/1.21.4"> <span class="hint">遇到 403/418 时用它自动重试一次</span></div>
+    </div>
+    <div class="setpane" data-settab="net">
+      <div class="row" style="align-items:flex-start"><label class="k">额外 Tracker</label><textarea id="sTrk" rows="3" placeholder="每行一个，可留空（已内置公共 Tracker 列表）"></textarea></div>
+      <div class="row" style="align-items:flex-start"><label class="k">浏览器关联</label>
+        <div style="flex:1">
+          <div class="hint" id="sAssocHint">可将本程序设为 magnet: 协议和 .torrent 文件的默认打开方式。完整浏览器扩展暂未内置，Chrome/Edge 点磁力链接或「打开方式」即可调用本程序。</div>
+          <div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap">
+            <button type="button" id="sAssocReg">注册关联</button>
+            <button type="button" id="sAssocUnreg">取消关联</button>
+            <span class="hint" id="sAssocSt"></span>
+          </div>
+        </div>
+      </div>
+      <div class="row" style="align-items:flex-start"><label class="k">防火墙</label>
+        <div style="flex:1">
+          <div class="hint">BitTorrent 需要被其他节点连入才能跑满速度。点下方按钮会弹出 Windows 管理员确认，只放行本程序（默认仅专用网络）。若磁力长时间「寻找节点中」，优先在这里添加规则。</div>
+          <div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+            <button type="button" id="sFwAdd">添加防火墙规则</button>
+            <button type="button" id="sFwDel">删除规则</button>
+            <label class="hint"><input type="checkbox" id="sFwPub"> 同时允许公用网络</label>
+            <span class="hint" id="sFwSt"></span>
+          </div>
         </div>
       </div>
     </div>
-    <div class="row" style="align-items:flex-start"><label class="k">防火墙</label>
-      <div style="flex:1">
-        <div class="hint">BitTorrent 需要被其他节点连入才能跑满速度。点下方按钮会弹出 Windows 管理员确认，只放行本程序（默认仅专用网络）。</div>
-        <div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap;align-items:center">
-          <button type="button" id="sFwAdd">添加防火墙规则</button>
-          <button type="button" id="sFwDel">删除规则</button>
-          <label class="hint"><input type="checkbox" id="sFwPub"> 同时允许公用网络</label>
-          <span class="hint" id="sFwSt"></span>
+    <div class="setpane" data-settab="adv">
+      <p class="hint" id="sInfo"></p>
+      <div class="row" style="align-items:flex-start"><label class="k">编程助手</label>
+        <div style="flex:1">
+          <div class="hint" id="sAgentHint">命令行工具在安装目录，文件名是 hdl.exe。查看接口：<code>hdl help --json</code>。本地 API 令牌在数据目录的 api-token 文件。</div>
+          <div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap">
+            <button type="button" id="sYTDir">打开 yt-dlp 目录</button>
+          </div>
         </div>
       </div>
     </div>
-    <p class="hint" id="sInfo"></p>
   </div>
   <div class="ft"><button data-close>取消</button><button class="pri" id="sOk">保存</button></div>
 </div></div>
 
+<div class="mask" id="mFirst"><div class="dlg" style="width:560px">
+  <h3>欢迎使用 Hornet 下载器</h3>
+  <div class="bd">
+    <p class="hint" style="margin-top:0">首次启动先确认这几项，以后也可以在设置里改。</p>
+    <div class="row"><label class="k">下载目录</label><input type="text" id="frDir"><button type="button" id="frDirPick">浏览…</button></div>
+    <div class="row"><label class="k">文件关联</label><label><input type="checkbox" id="frAssoc"> 将本程序设为磁力链接和 .torrent 的默认打开方式（先询问再注册，不会悄悄改）</label></div>
+    <div class="row"><label class="k">关闭窗口</label><label><input type="checkbox" id="frTray" checked> 关闭窗口时最小化到托盘，程序继续在后台下载</label></div>
+    <div class="row" style="align-items:flex-start"><label class="k">防火墙</label>
+      <div style="flex:1">
+        <label><input type="checkbox" id="frFw"> 添加防火墙规则，允许其他节点连入（当前 BT 端口 <span id="frFwPort">—</span>）</label>
+        <div class="hint" style="margin-top:4px">磁力下载需要入站连接，否则容易一直停在「寻找节点中」。会弹出 Windows 管理员确认。</div>
+        <label class="hint"><input type="checkbox" id="frFwPub"> 同时允许公用网络</label>
+      </div>
+    </div>
+    <div class="row"><label class="k">完成通知</label><label><input type="checkbox" id="frNotify" checked> 任务完成或失败时弹出系统通知</label></div>
+  </div>
+  <div class="ft"><button type="button" id="frSkip">稍后再说</button><button class="pri" type="button" id="frOk">完成并保存</button></div>
+</div></div>
 
 <div class="mask" id="mClip"><div class="dlg" style="width:520px">
   <h3>检测到下载链接</h3>
@@ -278,7 +338,7 @@ main .name .tag.eng{display:none}
     <p class="hint" style="margin-top:0">剪贴板里出现了可下载的链接，是否添加为任务？</p>
     <textarea id="clipUrls" rows="6" readonly style="width:100%"></textarea>
   </div>
-  <div class="ft"><button data-close id="clipNo">忽略</button><button class="pri" id="clipYes">添加下载</button></div>
+  <div class="ft"><button data-close id="clipNo">忽略</button><button id="clipYes">直接添加</button><button class="pri" id="clipChoose">添加并选择目录</button></div>
 </div></div>
 
 <input type="file" id="fileInput" accept=".torrent,application/x-bittorrent" multiple style="display:none">
@@ -326,15 +386,22 @@ const SORT_COLS = [
   { key: "progress", label: "进度" },
   { key: "speed", label: "速度" },
   { key: "eta", label: "剩余时间" },
-  { key: "status", label: "状态" }
+  { key: "status", label: "状态" },
+  { key: "added", label: "添加时间" }
 ];
-let sortKey = "name", sortDir = "asc";
+// 新用户默认按最近添加；已保存的偏好继续沿用。
+let sortKey = "added", sortDir = "desc";
 try {
   const sk = localStorage.getItem("hornet.sortKey");
   const sd = localStorage.getItem("hornet.sortDir");
-  if (SORT_COLS.some(c => c.key === sk)) sortKey = sk;
-  if (sd === "asc" || sd === "desc") sortDir = sd;
+  if (sk && SORT_COLS.some(c => c.key === sk)) {
+    sortKey = sk;
+    if (sd === "asc" || sd === "desc") sortDir = sd;
+  } else if (sd === "asc" || sd === "desc") {
+    sortDir = sd;
+  }
 } catch (e) {}
+let frozenOrder = null, listHover = false, forceResort = false;
 function saveSort() {
   try { localStorage.setItem("hornet.sortKey", sortKey); localStorage.setItem("hornet.sortDir", sortDir); } catch (e) {}
 }
@@ -363,6 +430,9 @@ function cmpTasks(a, b) {
       if (!c) c = String(statusText(a)[0] || "").localeCompare(String(statusText(b)[0] || ""), "zh");
       break;
     }
+    case "added":
+      c = (+a.addedAt || 0) - (+b.addedAt || 0);
+      break;
     case "name":
     default:
       c = String(taskName(a) || "").localeCompare(String(taskName(b) || ""), "zh");
@@ -397,7 +467,47 @@ function setSort(key) {
   if (sortKey === key) sortDir = sortDir === "asc" ? "desc" : "asc";
   else { sortKey = key; sortDir = key === "name" || key === "status" ? "asc" : "desc"; }
   saveSort();
+  forceResort = true;
+  frozenOrder = null;
   render();
+}
+function taskStateSig(list) {
+  return list.map(t => t.gid + ":" + t.status).sort().join("|");
+}
+function applySort(list) {
+  const fresh = list.slice();
+  const sig = taskStateSig(fresh);
+  const hoverLock = listHover || selected.size > 0;
+  const shouldSort = forceResort || !frozenOrder || (!hoverLock && applySort._sig !== sig);
+  forceResort = false;
+  if (shouldSort) {
+    fresh.sort(cmpTasks);
+    frozenOrder = fresh.map(t => t.gid);
+    applySort._sig = sig;
+    return fresh;
+  }
+  const byGid = new Map(fresh.map(t => [t.gid, t]));
+  const ordered = [];
+  for (const g of frozenOrder) {
+    if (byGid.has(g)) { ordered.push(byGid.get(g)); byGid.delete(g); }
+  }
+  const added = [...byGid.values()].sort(cmpTasks);
+  // 新出现的任务按当前排序规则插到最前（最近添加时自然在上面）
+  const out = added.concat(ordered);
+  frozenOrder = out.map(t => t.gid);
+  return out;
+}
+function fmtAdded(t) {
+  const ms = +t.addedAt || 0;
+  if (!ms) return "--";
+  const d = new Date(ms), now = new Date();
+  const pad = n => (n < 10 ? "0" : "") + n;
+  const hm = pad(d.getHours()) + ":" + pad(d.getMinutes());
+  if (d.toDateString() === now.toDateString()) return hm;
+  const yest = new Date(now); yest.setDate(now.getDate() - 1);
+  if (d.toDateString() === yest.toDateString()) return "昨天 " + hm;
+  if (d.getFullYear() === now.getFullYear()) return (d.getMonth() + 1) + "/" + d.getDate() + " " + hm;
+  return d.getFullYear() + "/" + (d.getMonth() + 1) + "/" + d.getDate();
 }
 
 async function api(path, body, timeoutMs) {
@@ -469,6 +579,9 @@ function progressView(t) {
 }
 function statusText(t) {
   // returns [shortLabel, cssClass, tipFull, subLine]
+  if (t && (t.ytPreparing === true || t.ytPreparing === "true" || (t.engine === "ytdlp" && String(t.errorMessage || "").includes("正在下载 yt-dlp")))) {
+    return ["准备中", "waiting", "正在下载 yt-dlp…", "首次使用"];
+  }
   if (isResumeCheck(t) && (t.status === "active" || t.status === "waiting")) {
     const sub = (t.btCheckPercent !== undefined && t.btCheckPercent !== "") ? ("校验 " + t.btCheckPercent + "%") : "断点续传";
     return ["校验续传", "active", "正在校验已下载的数据（断点续传，不是重新下载）", sub];
@@ -478,16 +591,17 @@ function statusText(t) {
       if (t.verifyIntegrityPending === "true" || (+t.verifiedLength > 0)) return ["校验中", "active", "正在校验完整性", ""];
       if (t.seeder === "true" && t.bittorrent) return ["做种中", "complete", "做种中", ""];
       if (isMeta(t)) return ["获取元数据", "active", "正在获取磁力元数据", ""];
-      if (t.engine === "bt" && +t.downloadSpeed === 0 && t.errorMessage) {
-        const msg = String(t.errorMessage);
-        return [msg.length > 8 ? "下载中" : msg, "active", msg, ""];
-      }
       if (t.engine === "bt" || t.bittorrent) {
         const c = +(t.connections||0), s = +(t.numSeeders||0);
         const total = +(t.btTotalPeers||0), half = +(t.btHalfOpen||0);
-        const tip = "下载中 · 连接 " + c + " · 种子 " + s + " · 候选 " + total + " · 握手 " + half + (t.btListenPort ? (" · 监听 " + t.btListenPort) : "");
+        const msg = t.errorMessage ? String(t.errorMessage) : "";
+        const tip = (msg || ("下载中 · 连接 " + c + " · 种子 " + s + " · 候选 " + total + " · 握手 " + half + (t.btListenPort ? (" · 监听 " + t.btListenPort) : "")));
         const sub = c || s || total ? ("连" + c + (total ? "/" + total : "") + " · 种" + s) : "";
-        const short = (+t.downloadSpeed > 0) ? "下载中" : (c > 0 ? ("连接中 " + c + (total ? "/" + total : "")) : "下载中");
+        let short;
+        if (+t.downloadSpeed > 0) short = "下载中";
+        else if (c > 0) short = "连接中 " + c + (total ? "/" + total : "");
+        else if (msg.includes("寻找节点中") || c === 0) short = "寻找节点中";
+        else short = "下载中";
         return [short, "active", tip, sub];
       }
       return ["下载中", "active", "下载中", ""];
@@ -501,7 +615,7 @@ function statusText(t) {
       const msg = "失败：" + (t.errorMessage || ("错误码 " + t.errorCode));
       return ["失败", "error", msg, (t.errorMessage || "").slice(0, 24)];
     }
-    case "removed": return ["已删除", "paused", "已删除", ""];
+    case "removed": return ["已停止（文件保留）", "paused", "已停止，下载文件仍保留在磁盘", ""];
   }
   return [t.status, "", t.status, ""];
 }
@@ -549,13 +663,21 @@ async function poll() {
     if (++failCount > 2) setConn("与程序后台的连接中断：" + e.message + "，正在重试…", true);
   } finally { polling = false; }
 }
-let srcFilter = "all";
+let srcFilter = "all", nameFilter = "";
 function srcOK(t) { return srcFilter === "all" || (t.addedBy || "user") === srcFilter; }
+function nameOK(t) {
+  const q = (nameFilter || "").trim().toLowerCase();
+  if (!q) return true;
+  return String(taskName(t) || "").toLowerCase().includes(q);
+}
 function inView(t) {
-  if (!srcOK(t)) return false;
-  if (view === "dl") return ["active","waiting","paused"].includes(t.status);
+  if (!srcOK(t) || !nameOK(t)) return false;
+  if (view === "dl") return t.status === "active" || t.status === "waiting";
+  if (view === "paused") return t.status === "paused";
   if (view === "done") return t.status === "complete";
-  return t.status === "error" || t.status === "removed";
+  if (view === "stopped") return t.status === "removed";
+  if (view === "all") return true;
+  return t.status === "error";
 }
 // 按单元格增量更新：不整表重建，避免点击按钮时按钮被替换导致点击丢失。
 let tableEl = null;
@@ -571,7 +693,12 @@ function buildOps(t) {
     ops += btn("pause", busy ? "处理中…" : "暂停");
   }
   if (t.status === "error" || t.status === "removed") ops += btn("retry", "重新开始");
-  if (t.status === "complete" || t.status === "error") ops += btn("open", "打开");
+  const canOpen = (t.status === "complete" || t.status === "error" || t.status === "removed") && !isMeta(t);
+  if (canOpen) {
+    const missing = t.fileMissing === true || t.fileMissing === "true";
+    ops += btn("openfile", "打开文件") + btn("open", "打开目录");
+    if (missing) ops = ops.replace('data-a="openfile"', 'data-a="openfile" disabled');
+  }
   if (t.bittorrent && t.bittorrent.info && !needsPick(t)) ops += btn("pick", "选文件");
   ops += btn("more", "⋯", "more");
   return ops;
@@ -584,7 +711,8 @@ function rowCells(t) {
   const checking = isResumeCheck(t);
   const barCls = checking ? "check" : t.status === "complete" ? "done" : t.status === "error" ? "err" : t.status === "active" ? "" : "pause";
   let speed = t.status === "active" ? fmtSize(spd) + "/s" : "";
-  if (checking) speed = "校验中";
+  // 只有真正的启动续传校验才用「校验中」盖住实时速度
+  if (checking && (+t.downloadSpeed || 0) === 0) speed = "校验中";
   if ((t.status === "active" || t.status === "complete") && t.seeder === "true" && t.bittorrent) speed = "↑ " + fmtSize(t.uploadSpeed) + "/s";
   const eta = t.status === "active" && spd > 0 && total > done ? fmtEta((total - done) / spd) : "--";
   const ops = buildOps(t);
@@ -607,26 +735,34 @@ function rowCells(t) {
     '<span' + extra + '>' + speed + '</span>',
     eta,
     stHtml,
+    fmtAdded(t),
     ops
   ];
 }
 function render() {
-  $("#cDl").textContent = tasks.filter(t => srcOK(t) && ["active","waiting","paused"].includes(t.status)).length;
-  $("#cDone").textContent = tasks.filter(t => srcOK(t) && t.status === "complete").length;
-  $("#cErr").textContent = tasks.filter(t => srcOK(t) && (t.status === "error" || t.status === "removed")).length;
-  const list = tasks.filter(inView).slice().sort(cmpTasks);
+  const srcTasks = tasks.filter(t => srcOK(t) && nameOK(t));
+  $("#cDl").textContent = srcTasks.filter(t => t.status === "active" || t.status === "waiting").length;
+  const elP = $("#cPaused"); if (elP) elP.textContent = srcTasks.filter(t => t.status === "paused").length;
+  $("#cDone").textContent = srcTasks.filter(t => t.status === "complete").length;
+  const elS = $("#cStopped"); if (elS) elS.textContent = srcTasks.filter(t => t.status === "removed").length;
+  $("#cErr").textContent = srcTasks.filter(t => t.status === "error").length;
+  const elA = $("#cAll"); if (elA) elA.textContent = srcTasks.length;
+  syncHeaderButtons();
+  updatePeerBanner();
+  const list = applySort(tasks.filter(inView));
   const gids = new Set(tasks.map(t => t.gid));
   for (const g of [...selected]) if (!gids.has(g)) selected.delete(g);
   const main = $("#main");
   if (!list.length) {
     tableEl = null;
-    const html = '<div class="empty"><p style="font-size:40px">⇩</p><p>' + (view === "dl" ? "没有正在进行的任务" : view === "done" ? "还没有已完成的任务" : "没有失败的任务") + '</p><p class="hint">点击「新建任务」粘贴链接，或把 .torrent 种子拖进窗口</p></div>';
+    const emptyMsg = view === "dl" ? "没有正在进行的任务" : view === "paused" ? "没有已暂停的任务" : view === "done" ? "还没有已完成的任务" : view === "stopped" ? "没有已停止（文件保留）的任务" : view === "all" ? "还没有任务" : "没有失败的任务";
+    const html = '<div class="empty"><p style="font-size:40px">⇩</p><p>' + emptyMsg + '</p><p class="hint">点击「新建任务」粘贴链接，或把 .torrent 种子拖进窗口</p></div>';
     if (main.__empty !== html) { main.innerHTML = html; main.__empty = html; }
     return;
   }
   main.__empty = null;
   if (!tableEl || !main.contains(tableEl)) {
-    main.innerHTML = '<table><colgroup><col style="width:34px"><col><col style="width:84px"><col style="width:140px"><col style="width:88px"><col style="width:72px"><col style="width:110px"><col style="width:156px"></colgroup>' +
+    main.innerHTML = '<table><colgroup><col style="width:34px"><col><col style="width:84px"><col style="width:140px"><col style="width:88px"><col style="width:72px"><col style="width:110px"><col style="width:88px"><col style="width:168px"></colgroup>' +
       theadHTML() + '<tbody></tbody></table>';
     tableEl = main.querySelector("table");
     tableEl.__thead = theadHTML();
@@ -639,10 +775,10 @@ function render() {
   const have = new Map([...tb.rows].map(tr => [tr.dataset.gid, tr]));
   list.forEach((t, i) => {
     let tr = have.get(t.gid);
-    if (!tr) { tr = document.createElement("tr"); tr.dataset.gid = t.gid; for (let k = 0; k < 8; k++) tr.appendChild(document.createElement("td")); tr.cells[7].className = "ops"; }
+    if (!tr) { tr = document.createElement("tr"); tr.dataset.gid = t.gid; for (let k = 0; k < 9; k++) tr.appendChild(document.createElement("td")); tr.cells[8].className = "ops"; }
     const cells = rowCells(t);
     const [, , tip] = statusText(t);
-    for (let k = 0; k < 8; k++) {
+    for (let k = 0; k < 9; k++) {
       if (k === 6) {
         tr.cells[6].className = "stcell";
         tr.cells[6].title = tip || "";
@@ -695,7 +831,11 @@ $("#main").addEventListener("click", async e => {
       if (a === "pause") await taskAction("pause", [gid]);
       if (a === "resume") await taskAction("unpause", [gid]);
       if (a === "pick") openFiles(gid, {reselect: !needsPick(t)});
-      if (a === "open") await api("/api/open", {path: filePath(t)});
+      if (a === "open") await api("/api/open", {path: filePath(t), mode: "folder"});
+      if (a === "openfile") {
+        if (t.fileMissing === true || t.fileMissing === "true") return toast("文件不存在");
+        await api("/api/open", {path: filePath(t), mode: "file"});
+      }
       if (a === "del") askDelete([gid]);
       if (a === "retry") await retryTasks([gid]);
       if (a === "more") { showCtxMenu(btnEl.getBoundingClientRect().left, btnEl.getBoundingClientRect().bottom + 4, t); return; }
@@ -707,9 +847,24 @@ $("#main").addEventListener("click", async e => {
   // 点整行任意位置切换选中
   if (selected.has(gid)) selected.delete(gid); else selected.add(gid);
   syncRowSelect(tr, gid);
+  syncHeaderButtons();
 });
+$("#main").addEventListener("dblclick", e => {
+  if (e.target.closest("button,input,a,th")) return;
+  const tr = e.target.closest("tr[data-gid]"); if (!tr) return;
+  const t = tasks.find(x => x.gid === tr.dataset.gid); if (!t) return;
+  if (t.status === "complete") {
+    api("/api/open", {path: filePath(t), mode: "folder"}).catch(err => toast(err.message));
+  } else {
+    openDetails(t.gid);
+  }
+});
+$("#main").addEventListener("mouseenter", () => { listHover = true; }, true);
+$("#main").addEventListener("mouseleave", () => { listHover = false; });
 
 $("#srcSel").onchange = e => { srcFilter = e.target.value; selected.clear(); render(); };
+const nameFilterEl = $("#nameFilter");
+if (nameFilterEl) nameFilterEl.addEventListener("input", () => { nameFilter = nameFilterEl.value; render(); });
 document.querySelectorAll(".nav").forEach(n => n.onclick = () => { document.querySelectorAll(".nav").forEach(x => x.classList.remove("on")); n.classList.add("on"); view = n.dataset.v; selected.clear(); render(); });
 document.querySelectorAll("[data-close]").forEach(b => b.onclick = () => closeDlg(b.closest(".mask")));
 function openDlg(id) { $(id).classList.add("on"); }
@@ -733,6 +888,18 @@ document.querySelectorAll(".dlg > h3").forEach(h => {
   x.onclick = () => closeDlg(h.closest(".mask")); h.appendChild(x);
 });
 document.addEventListener("keydown", e => {
+  const tag = (e.target && e.target.tagName) || "";
+  const typing = /INPUT|TEXTAREA|SELECT/.test(tag);
+  if (!typing && (e.key === "n" || e.key === "N") && (e.ctrlKey || e.metaKey)) {
+    e.preventDefault(); openAdd(""); return;
+  }
+  if (!typing && (e.key === "Delete" || e.key === "Backspace") && selected.size) {
+    if (e.key === "Backspace" && e.target && e.target.isContentEditable) return;
+    e.preventDefault();
+    const g = selectedGids();
+    if (g.length) askDelete(g);
+    return;
+  }
   if (e.key !== "Escape") return;
   const menu = document.getElementById("ctxMenu");
   if (menu && menu.style.display === "block") { e.preventDefault(); menu.style.display = "none"; return; }
@@ -740,16 +907,41 @@ document.addEventListener("keydown", e => {
   if (on.length) { e.preventDefault(); on.forEach(closeDlg); }
 }, true);
 
-function targetGids(filter) { const list = tasks.filter(inView); const sel = list.filter(t => selected.has(t.gid)); return (sel.length ? sel : list).filter(filter).map(t => t.gid); }
-$("#btnStart").onclick = () => { const g = targetGids(t => t.status === "paused"); if (g.length) taskAction("unpause", g); };
-$("#btnPause").onclick = () => { const g = targetGids(t => t.status === "active" || t.status === "waiting"); if (g.length) taskAction("pause", g); };
-$("#btnDel").onclick = () => { const g = tasks.filter(inView).filter(t => selected.has(t.gid)).map(t => t.gid); if (!g.length) return toast("请先勾选要删除的任务"); askDelete(g); };
+function selectedGids(filter) {
+  const list = tasks.filter(inView);
+  const sel = list.filter(t => selected.has(t.gid));
+  return sel.filter(filter || (() => true)).map(t => t.gid);
+}
+function targetGids(filter) { return selectedGids(filter); }
+function syncHeaderButtons() {
+  const has = selectedGids().length > 0;
+  const setDis = (id, on) => { const b = document.getElementById(id); if (b) b.disabled = !on; };
+  setDis("btnStart", has);
+  setDis("btnPause", has);
+  setDis("btnDel", has);
+  setDis("btnRetry", has);
+}
+$("#btnStart").onclick = () => {
+  const g = selectedGids(t => t.status === "paused");
+  if (!g.length) return toast("请先勾选任务");
+  taskAction("unpause", g);
+};
+$("#btnPause").onclick = () => {
+  const g = selectedGids(t => t.status === "active" || t.status === "waiting");
+  if (!g.length) return toast("请先勾选任务");
+  taskAction("pause", g);
+};
+$("#btnPauseAll").onclick = () => {
+  const g = tasks.filter(inView).filter(t => t.status === "active" || t.status === "waiting").map(t => t.gid);
+  if (!g.length) return toast("当前没有可暂停的任务");
+  if (!confirm("确定暂停当前列表中的全部 " + g.length + " 个任务？")) return;
+  taskAction("pause", g);
+};
+$("#btnDel").onclick = () => { const g = selectedGids(); if (!g.length) return toast("请先勾选要删除的任务"); askDelete(g); };
 $("#btnRetry").onclick = async () => {
   if (actionBusy) return;
-  const list = tasks.filter(inView).filter(t => t.status === "error");
-  const sel = list.filter(t => selected.has(t.gid));
-  const g = (sel.length ? sel : list).map(t => t.gid);
-  if (!g.length) return toast(view === "err" ? "没有可重新开始的失败任务" : "请先勾选失败的任务");
+  const g = selectedGids(t => t.status === "error" || t.status === "removed");
+  if (!g.length) return toast("请先勾选任务");
   actionBusy = true;
   try { await retryTasks(g); } finally { actionBusy = false; }
 };
@@ -769,10 +961,29 @@ function friendlyAddErr(msg) {
   if (low.includes("being downloaded by other command") || low.includes("file already in download") || m.includes("另一个下载任务") || m.includes("正被另一个任务占用")) {
     return "目标文件名正被另一个任务占用（常见于同时添加同一 ISO 的 HTTP 链接和 .torrent）。请先暂停或删除其中一个，或换保存目录。";
   }
-  if (m.includes("未找到 yt-dlp") || low.includes("yt-dlp") && (low.includes("not found") || low.includes("no such") || m.includes("找不到"))) {
-    return "未找到 yt-dlp。请把它放到程序目录，或安装到系统 PATH 后再用视频站链接。";
+  if (m.includes("未找到 yt-dlp") || (low.includes("yt-dlp") && (low.includes("not found") || low.includes("no such") || m.includes("找不到") || m.includes("无法自动下载")))) {
+    return "未找到 yt-dlp。请把它放到 %APPDATA%\\HornetDownloader\\bin\\（设置 → 高级 → 打开 yt-dlp 目录），或安装到系统 PATH 后再用视频站链接。";
+  }
+  if (m.includes("不支持迅雷") || m.includes("thunder://") || m.includes("不支持 ed2k") || m.includes("暂不支持网盘")) {
+    return m;
   }
   return m;
+}
+function unsupportedLinkReason(u) {
+  const low = String(u || "").trim().toLowerCase();
+  if (!low) return "";
+  if (low.startsWith("thunder://") || low.startsWith("thunderx://") || low.startsWith("flashget://") || low.startsWith("qqdl://")) {
+    return "不支持迅雷/第三方专用链接（thunder://）。请改用 http、https、磁力或 .torrent";
+  }
+  if (low.startsWith("ed2k://")) return "不支持 ed2k 链接。请改用 http、https、磁力或 .torrent";
+  try {
+    const host = new URL(u).hostname.toLowerCase();
+    const hosts = ["pan.baidu.com","yun.baidu.com","alipan.com","aliyundrive.com","115.com","115cdn.com","quark.cn","pan.quark.cn","weiyun.com","caiyun.139.com","yun.139.com","cloud.189.cn","lanzou.com","lanzoui.com","lanzoux.com","123pan.com"];
+    if (hosts.some(h => host === h || host.endsWith("." + h))) {
+      return "暂不支持网盘链接（百度网盘等）。请下载到本地后再添加，或使用 http/https 直链、磁力、.torrent";
+    }
+  } catch (e) {}
+  return "";
 }
 
 function askDelete(gids) {
@@ -833,6 +1044,8 @@ async function submitAdd(lines, torrents, dir, engine) {
     engine = ($("#addEngine") && $("#mAdd").classList.contains("on")) ? $("#addEngine").value : "";
   }
   for (const l of lines) {
+    const why = unsupportedLinkReason(l);
+    if (why) { toast(why, 7000); return; }
     if (!/^(https?|ftp|sftp):\/\//i.test(l) && !/^magnet:\?/i.test(l)) {
       toast("不支持的链接：" + l.slice(0, 40));
       return;
@@ -1012,9 +1225,11 @@ $("#filesOk").onclick = async () => {
 };
 $("#filesSkip").onclick = () => { if (fd) startBT({gid: fd.gid, skip: true}, "开始下载全部文件"); };
 
+let lastCfgMeta = {};
 async function loadCfg() {
   const j = await api("/api/config");
   cfg = j.config; canPick = j.canPickDir;
+  lastCfgMeta = j;
   $("#fDir").textContent = "下载目录：" + cfg.downloadDir;
   return j;
 }
@@ -1029,6 +1244,7 @@ async function refreshFirewall() {
   const st = $("#sFwSt");
   try {
     const j = await api("/api/firewall");
+    window._btPort = j.btPort || window._btPort;
     if (!j.supported) { st.textContent = "当前系统不支持"; $("#sFwAdd").disabled = $("#sFwDel").disabled = true; return; }
     const port = j.btPort ? "（BT 端口 " + j.btPort + "）" : "";
     st.textContent = !j.exists ? "未添加规则" + port : (j.pathOK ? "规则已添加" + port : "规则指向旧位置，请重新添加" + port);
@@ -1046,73 +1262,182 @@ async function firewallAction(action) {
 }
 $("#sFwAdd").onclick = () => firewallAction("add");
 $("#sFwDel").onclick = () => firewallAction("remove");
-$("#btnSet").onclick = async () => {
-  const j = await loadCfg();
+document.getElementById("setTabs") && document.getElementById("setTabs").addEventListener("click", e => {
+  const b = e.target.closest("button[data-settab]"); if (!b) return;
+  const tab = b.dataset.settab;
+  document.querySelectorAll("#setTabs button").forEach(x => x.classList.toggle("on", x === b));
+  document.querySelectorAll(".setpane").forEach(p => p.classList.toggle("on", p.dataset.settab === tab));
+});
+function fillSettings(j) {
   $("#sDir").value = cfg.downloadDir; $("#sConc").value = cfg.maxConcurrent; $("#sDl").value = cfg.maxDownloadKB; $("#sUl").value = cfg.maxUploadKB;
   $("#sSplit").value = cfg.splitPerTask; $("#sSeed").value = cfg.seedMinutes; $("#sPick").checked = cfg.selectBTFiles; $("#sTray").checked = cfg.closeToTray !== false; $("#sAlloc").value = cfg.fileAllocation || "auto"; $("#sEngine").value = cfg.defaultEngine || "auto"; $("#sTrk").value = cfg.extraTrackers || "";
   $("#sUA").value = cfg.userAgent || ""; $("#sUA").placeholder = "留空使用默认：" + (j.defaultUserAgent || ""); $("#sUAFb").value = cfg.userAgentFallback || ""; $("#sClip").checked = cfg.clipboardWatch !== false;
+  const sn = document.getElementById("sNotify"); if (sn) sn.checked = cfg.trayNotify !== false;
   $("#sDirPick").style.display = canPick ? "" : "none";
   const engSt = (j.btReady ? "BitTorrent 就绪" : "BitTorrent 未启动") + " · " + (j.ytdlpReady ? "yt-dlp 就绪" : "yt-dlp 首次用时自动下载");
+  const ver = j.version || "";
+  const sv = document.getElementById("sVer");
+  if (sv) sv.textContent = "Hornet 下载器 " + ver;
+  const tokenPath = j.tokenPath || ((j.dataDir || "") + "\\\\api-token");
+  const hint = document.getElementById("sAgentHint");
+  if (hint) hint.innerHTML = "命令行工具在安装目录，文件名是 <code>hdl.exe</code>。查看接口：<code>hdl help --json</code>。本地 API 令牌：" + esc(tokenPath) + "。数据目录：" + esc(j.dataDir || "") + "。";
   $("#sInfo").textContent = "已内置 " + j.trackerCount + " 个 Tracker · " + engSt + " · 配置：" + j.dataDir;
+}
+$("#btnSet").onclick = async () => {
+  const j = await loadCfg();
+  fillSettings(j);
   refreshAssoc();
   refreshFirewall();
   openDlg("#mSet");
 };
+function openSettingsTab(tab) {
+  const b = document.querySelector('#setTabs button[data-settab="' + tab + '"]');
+  if (b) b.click();
+  $("#btnSet").click();
+}
 $("#sDirPick").onclick = async () => { const p = await pickDir(); if (p) $("#sDir").value = p; };
 $("#sOk").onclick = async () => {
   const c = {downloadDir: $("#sDir").value.trim(), maxConcurrent: +$("#sConc").value || 3, maxDownloadKB: +$("#sDl").value || 0, maxUploadKB: +$("#sUl").value || 0,
     splitPerTask: +$("#sSplit").value || 16, seedMinutes: +$("#sSeed").value || 0, selectBTFiles: $("#sPick").checked, closeToTray: $("#sTray").checked, fileAllocation: $("#sAlloc").value, defaultEngine: $("#sEngine").value, extraTrackers: $("#sTrk").value,
-    userAgent: $("#sUA").value.trim(), userAgentFallback: $("#sUAFb").value.trim(), clipboardWatch: $("#sClip").checked};
+    userAgent: $("#sUA").value.trim(), userAgentFallback: $("#sUAFb").value.trim(), clipboardWatch: $("#sClip").checked,
+    trayNotify: $("#sNotify") ? $("#sNotify").checked : true};
   try { await api("/api/config", c); await loadCfg(); closeDlg($("#mSet")); toast("设置已保存"); } catch (e) { toast(e.message, 5000); }
 };
 $("#sAssocReg").onclick = async () => { try { await api("/api/assoc", {action: "register"}); toast("已注册关联"); refreshAssoc(); } catch (e) { toast(e.message); } };
 $("#sAssocUnreg").onclick = async () => { try { await api("/api/assoc", {action: "unregister"}); toast("已取消关联"); refreshAssoc(); } catch (e) { toast(e.message); } };
+const sYT = document.getElementById("sYTDir");
+if (sYT) sYT.onclick = async () => { try { await api("/api/ytdlpdir", {}); toast("已打开 yt-dlp 目录"); } catch (e) { toast(e.message); } };
+
+function maybeFirstRun(j) {
+  if (!j || !j.firstRun) return;
+  const fr = document.getElementById("mFirst");
+  if (!fr) return;
+  $("#frDir").value = (j.config && j.config.downloadDir) || "";
+  $("#frDirPick").style.display = canPick ? "" : "none";
+  $("#frAssoc").checked = false;
+  $("#frTray").checked = (j.config && j.config.closeToTray) !== false;
+  $("#frNotify").checked = (j.config && j.config.trayNotify) !== false;
+  $("#frFw").checked = false;
+  refreshFirewall().then(() => { const p = window._btPort; if (p) $("#frFwPort").textContent = p; }).catch(() => {});
+  openDlg("#mFirst");
+}
+$("#frDirPick") && ($("#frDirPick").onclick = async () => { const p = await pickDir(); if (p) $("#frDir").value = p; });
+async function finishFirstRun(skip) {
+  const body = skip ? {skip: true} : {
+    downloadDir: $("#frDir").value.trim(),
+    closeToTray: $("#frTray").checked,
+    trayNotify: $("#frNotify").checked,
+    registerAssoc: $("#frAssoc").checked,
+    addFirewall: $("#frFw").checked,
+    firewallPublic: $("#frFwPub").checked
+  };
+  try {
+    await api("/api/firstrun", body, 150000);
+    await loadCfg();
+    closeDlg($("#mFirst"));
+    toast(skip ? "已跳过首次设置，默认选项保持不变（不会自动接管磁力关联）" : "首次设置已保存");
+  } catch (e) { toast(e.message, 5000); }
+}
+$("#frSkip") && ($("#frSkip").onclick = () => finishFirstRun(true));
+$("#frOk") && ($("#frOk").onclick = () => finishFirstRun(false));
+
+let peerBannerDismissed = false;
+try { peerBannerDismissed = localStorage.getItem("hornet.peerBanner") === "1"; } catch (e) {}
+function updatePeerBanner() {
+  const el = document.getElementById("peerBanner");
+  if (!el) return;
+  if (peerBannerDismissed) { el.classList.remove("on"); return; }
+  const magnets = tasks.filter(t => (t.engine === "bt" || t.bittorrent) && (t.status === "active" || t.status === "waiting"));
+  const hunting = magnets.filter(t => {
+    const c = +(t.connections || 0), s = +(t.numSeeders || 0);
+    return c === 0 && s === 0 && +t.downloadSpeed === 0 && !isResumeCheck(t);
+  });
+  if (!hunting.length) { el.classList.remove("on"); return; }
+  const port = hunting[0].btListenPort || window._btPort || "";
+  const text = "有磁力任务正在寻找节点。若长时间停在 0 B/s，请到 设置 → 防火墙 → 添加防火墙规则" + (port ? "（当前 BT 端口 " + port + "）" : "") + "。";
+  const tx = document.getElementById("peerBannerText");
+  if (tx && tx.textContent !== text) tx.textContent = text;
+  el.classList.add("on");
+}
+const peerSet = document.getElementById("peerBannerSet");
+if (peerSet) peerSet.onclick = () => { openSettingsTab("net"); };
+const peerDis = document.getElementById("peerBannerDismiss");
+if (peerDis) peerDis.onclick = () => {
+  peerBannerDismissed = true;
+  try { localStorage.setItem("hornet.peerBanner", "1"); } catch (e) {}
+  const el = document.getElementById("peerBanner");
+  if (el) el.classList.remove("on");
+};
 
 // 剪贴板 / 协议关联收件箱
+async function ackInbox(items) {
+  if (!items || !items.length) return;
+  try { await api("/api/inbox", {ack: items}); } catch (e) {}
+}
 async function pollInbox() {
   try {
     const j = await api("/api/inbox");
     const items = j.items || [];
     if (!items.length) return;
-    const urls = [], torrents = [];
+    const urls = [], torrents = [], ignored = [];
     for (const it of items) {
       if (it.kind === "url") {
-        if (it.source === "clipboard") {
-          if (ignoredClip.has(it.value)) continue;
-        }
+        if (it.source === "clipboard" && ignoredClip.has(it.value)) { ignored.push(it); continue; }
         urls.push(it);
       } else if (it.kind === "torrentPath") {
         torrents.push(it);
       }
     }
-    // 协议关联 / 命令行：直接添加
-    const autoURLs = urls.filter(u => u.source !== "clipboard").map(u => u.value);
-    const clipURLs = [...new Set(urls.filter(u => u.source === "clipboard").map(u => u.value))];
-    if (autoURLs.length) await submitAdd(autoURLs, [], cfg ? cfg.downloadDir : "");
+    if (ignored.length) await ackInbox(ignored);
+    const autoItems = urls.filter(u => u.source !== "clipboard");
+    const clipItems = urls.filter(u => u.source === "clipboard");
+    const autoURLs = autoItems.map(u => u.value);
+    const clipURLs = [...new Set(clipItems.map(u => u.value))];
+    if (autoURLs.length) {
+      await submitAdd(autoURLs, [], cfg ? cfg.downloadDir : "");
+      await ackInbox(autoItems);
+    }
+    const ackTorrents = [];
     for (const t of torrents) {
       try {
         const f = await api("/api/readtorrent", {path: t.value}, 30000);
         await submitAdd([], [{name: f.name, b64: f.b64}], cfg ? cfg.downloadDir : "");
+        ackTorrents.push(t);
       } catch (e) { toast("打开种子失败：" + e.message); }
     }
-    if (clipURLs.length && !clipBusy && !document.querySelector(".mask.on")) {
-      clipBusy = true;
-      $("#clipUrls").value = clipURLs.join("\n");
-      openDlg("#mClip");
-    } else if (clipURLs.length && (clipBusy || document.querySelector(".mask.on"))) {
-      // 忙时先塞回 inbox？已 take 走了；暂存到窗口字段
-      if (!$("#mClip").classList.contains("on")) {
-        // 合并到已有待确认
-      }
+    if (ackTorrents.length) await ackInbox(ackTorrents);
+    if (!clipURLs.length) return;
+    if ($("#mClip").classList.contains("on")) {
+      const have = new Set($("#clipUrls").value.split(/\r?\n/).map(s => s.trim()).filter(Boolean));
+      let added = false;
+      clipURLs.forEach(u => { if (!have.has(u)) { have.add(u); added = true; } });
+      if (added) $("#clipUrls").value = [...have].join("\n");
+      await ackInbox(clipItems);
+      return;
     }
+    if (clipBusy || document.querySelector(".mask.on")) {
+      // 其它对话框开着：先留在收件箱，关掉后再弹，绝不丢掉复制的链接
+      return;
+    }
+    clipBusy = true;
+    $("#clipUrls").value = clipURLs.join("\n");
+    await ackInbox(clipItems);
+    openDlg("#mClip");
   } catch (e) {}
 }
 $("#clipYes").onclick = async () => {
   const lines = $("#clipUrls").value.split(/\r?\n/).map(s => s.trim()).filter(Boolean);
   closeDlg($("#mClip"));
   clipBusy = false;
-  lines.forEach(u => ignoredClip.add(u)); // 防止同一内容反复弹
+  lines.forEach(u => ignoredClip.add(u));
   await submitAdd(lines, [], cfg ? cfg.downloadDir : "");
+};
+$("#clipChoose").onclick = () => {
+  const lines = $("#clipUrls").value.split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+  closeDlg($("#mClip"));
+  clipBusy = false;
+  lines.forEach(u => ignoredClip.add(u));
+  openAdd(lines.join("\n"));
 };
 $("#clipNo").onclick = () => {
   const lines = $("#clipUrls").value.split(/\r?\n/).map(s => s.trim()).filter(Boolean);
@@ -1120,7 +1445,6 @@ $("#clipNo").onclick = () => {
   closeDlg($("#mClip"));
   clipBusy = false;
 };
-
 
 const LOVE_QUOTES = [
   ["愿我如星君如月", "终年无绝期", "李白《拟古》"],
@@ -1184,7 +1508,9 @@ function showCtxMenu(x, y, t) {
   if (t.status === "error" || t.status === "removed") items.push(["retry", "重试"]);
   items.push(["delete", "删除", "danger"]);
   items.push(null);
-  items.push(["open", "打开文件夹"]);
+  const missing = t.fileMissing === true || t.fileMissing === "true" || isMeta(t);
+  items.push(["openfile", "打开文件", missing ? "dis" : ""]);
+  items.push(["open", "打开目录"]);
   items.push(["copy", "复制链接"]);
   if (canPick) items.push(["pick", "选择文件"]);
   items.push(null);
@@ -1207,7 +1533,11 @@ async function ctxAction(act, gid) {
     else if (act === "stop") await taskAction("delete", [gid], {deleteFiles: false}); // 停止=移除任务保留文件
     else if (act === "retry") await retryTasks([gid]);
     else if (act === "delete") askDelete([gid]);
-    else if (act === "open") await api("/api/open", {path: filePath(t)});
+    else if (act === "open") await api("/api/open", {path: filePath(t), mode: "folder"});
+    else if (act === "openfile") {
+      if (t.fileMissing === true || t.fileMissing === "true") return toast("文件不存在");
+      await api("/api/open", {path: filePath(t), mode: "file"});
+    }
     else if (act === "copy") {
       let link = "";
       try {
@@ -1362,7 +1692,7 @@ setInterval(() => { const now = performance.now(); lagMax = Math.max(lagMax, now
 function heartbeat() { const lag = Math.round(document.hidden ? 0 : lagMax); lagMax = 0; api("/api/ping", {lagMs: lag, hidden: document.hidden}, 4000).catch(() => {}); }
 setInterval(heartbeat, 2000); heartbeat();
 try { new PerformanceObserver(l => l.getEntries().forEach(e => { if (e.duration > 1500) uiLog("longtask", "界面长任务 " + Math.round(e.duration) + " ms", "", e.name); })).observe({entryTypes: ["longtask"]}); } catch (e) {}
-loadCfg().then(() => { poll(); pollInbox(); }).catch(e => $("#fConn").textContent = "连接失败：" + e.message);
+loadCfg().then((j) => { maybeFirstRun(j); poll(); pollInbox(); }).catch(e => $("#fConn").textContent = "连接失败：" + e.message);
 setInterval(poll, 1000);
 let inboxBusy = false;
 setInterval(async () => { if (inboxBusy) return; inboxBusy = true; try { await pollInbox(); } finally { inboxBusy = false; } }, 1200);
