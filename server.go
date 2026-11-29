@@ -94,17 +94,26 @@ func (a *App) routes(port int) http.Handler {
 	api.HandleFunc("/api/open", func(w http.ResponseWriter, r *http.Request) {
 		var req struct {
 			Path string `json:"path"`
+			Mode string `json:"mode"` // file | folder | ""（默认在文件夹中显示）
 		}
 		if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.Path == "" {
 			writeErr(w, fmt.Errorf("参数错误"))
 			return
 		}
-		if err := revealInFolder(req.Path); err != nil {
+		var err error
+		if req.Mode == "file" {
+			err = openFile(req.Path)
+		} else {
+			err = revealInFolder(req.Path)
+		}
+		if err != nil {
 			writeErr(w, err)
 			return
 		}
 		writeJSON(w, 200, map[string]any{"ok": true})
 	})
+	api.HandleFunc("/api/firstrun", a.handleFirstRun)
+	api.HandleFunc("/api/ytdlpdir", a.handleYTDLPDir)
 	api.HandleFunc("/api/quit", func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 200, map[string]any{"ok": true})
 		go func() { time.Sleep(200 * time.Millisecond); a.Quit() }()
@@ -225,7 +234,10 @@ func (a *App) handleConfig(w http.ResponseWriter, r *http.Request) {
 			"trackerCount": strings.Count(a.trackers(), ",") + 1,
 			"engines":      engines,
 			"btReady":      a.bt != nil, "ytdlpReady": a.yt != nil && a.yt.findExe() != "",
+			"ytdlpDir":         a.ytdlpBinDir(),
 			"defaultUserAgent": defaultUserAgent(), "version": AppVersion,
+			"firstRun":  firstRunPending(a.dataDir),
+			"tokenPath": filepath.Join(a.dataDir, "api-token"),
 		})
 		return
 	}
@@ -767,6 +779,7 @@ func (a *App) fetchTasks() (any, error) {
 	stat["numActive"] = fmt.Sprintf("%d", parseInt64(stat["numActive"])+int64(extraActive))
 	stat["numWaiting"] = fmt.Sprintf("%d", parseInt64(stat["numWaiting"])+int64(extraWaiting))
 	a.annotateSources(active, waiting, stopped)
+	a.annotateListExtras(active, waiting, stopped)
 	return []any{active, waiting, stopped, stat}, nil
 }
 
@@ -811,7 +824,7 @@ func slimFile(f map[string]any) map[string]any {
 
 func (a *App) handleInbox(w http.ResponseWriter, r *http.Request) {
 	if r.Method == http.MethodGet {
-		items := a.takeInbox()
+		items := a.peekInbox()
 		if items == nil {
 			items = []inboxItem{}
 		}
@@ -820,9 +833,15 @@ func (a *App) handleInbox(w http.ResponseWriter, r *http.Request) {
 	}
 	var req struct {
 		Items []inboxItem `json:"items"`
+		Ack   []inboxItem `json:"ack"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		writeErr(w, err)
+		return
+	}
+	if len(req.Ack) > 0 {
+		n := a.ackInbox(req.Ack)
+		writeJSON(w, 200, map[string]any{"ok": true, "n": n})
 		return
 	}
 	a.pushInbox(req.Items)

@@ -1,6 +1,7 @@
 // Lightweight check of buildOps / statusText semantics (mirrors web/index.html).
 import fs from "fs";
 import vm from "vm";
+function isMeta(t) { return false; }
 function needsPick(t) { return t.status === "paused" && t.bittorrent && t.bittorrent.info && +t.completedLength === 0; }
 const inflight = new Set();
 const btn = (a, label, cls) => `<button data-a="${a}"${cls ? ` class="${cls}"` : ""}>${label}</button>`;
@@ -15,7 +16,10 @@ function buildOps(t) {
     ops += btn("pause", busy ? "处理中…" : "暂停");
   }
   if (t.status === "error" || t.status === "removed") ops += btn("retry", "重新开始");
-  if (t.status === "complete" || t.status === "error") ops += btn("open", "打开");
+  const canOpen = (t.status === "complete" || t.status === "error" || t.status === "removed") && !isMeta(t);
+  if (canOpen) {
+    ops += btn("openfile", "打开文件") + btn("open", "打开目录");
+  }
   if (t.bittorrent && t.bittorrent.info && !needsPick(t)) ops += btn("pick", "选文件");
   ops += btn("more", "⋯", "more");
   return ops;
@@ -30,8 +34,8 @@ const cases = [
   { name: "waiting", t: { gid: "2", status: "waiting" }, expect: ["暂停", "⋯"], pause: 1 },
   { name: "paused", t: { gid: "3", status: "paused" }, expect: ["继续", "⋯"], pause: 0 },
   { name: "paused-pick", t: { gid: "4", status: "paused", completedLength: 0, bittorrent: { info: { name: "x" } } }, expect: ["选择文件", "开始", "⋯"], pause: 0 },
-  { name: "complete", t: { gid: "5", status: "complete", bittorrent: { info: { name: "x" } } }, expect: ["打开", "选文件", "⋯"], pause: 0 },
-  { name: "error-http", t: { gid: "6", status: "error" }, expect: ["重新开始", "打开", "⋯"], pause: 0 },
+  { name: "complete", t: { gid: "5", status: "complete", bittorrent: { info: { name: "x" } } }, expect: ["打开文件", "打开目录", "选文件", "⋯"], pause: 0 },
+  { name: "error-http", t: { gid: "6", status: "error" }, expect: ["重新开始", "打开文件", "打开目录", "⋯"], pause: 0 },
   { name: "active-http", t: { gid: "7", status: "active" }, expect: ["暂停", "⋯"], pause: 1 },
 ];
 
@@ -138,3 +142,29 @@ if (!html.includes("main .name .tag.eng{display:none}") || !html.includes("nameT
   process.exit(1);
 }
 console.log("ok sort+fname");
+
+const hunt = ctx.statusText({
+  status: "active", engine: "bt", downloadSpeed: "0", connections: "0",
+  numSeeders: "0", btTotalPeers: "0", btHalfOpen: "0",
+  errorMessage: "寻找节点中（Tracker/DHT，监听 6881）",
+  bittorrent: { info: { name: "x" } }
+});
+if (hunt[0] !== "寻找节点中" || hunt[0] === "下载中") {
+  console.error("FAIL statusText hunting peers", hunt);
+  process.exit(1);
+}
+console.log("ok hunt-peers", hunt[0]);
+
+if (!html.includes('key: "added"') || !html.includes('let sortKey = "added"') || !html.includes("function applySort") || !html.includes("请先勾选任务") || !html.includes("已停止（文件保留）")) {
+  console.error("FAIL missing added-sort / selection-only / stopped-tab strings");
+  process.exit(1);
+}
+if (html.includes("请把它放到程序目录") && !html.includes("%APPDATA%")) {
+  console.error("FAIL yt-dlp path still points at program dir only");
+  process.exit(1);
+}
+if (!html.includes("mFirst") || !html.includes("trayNotify") || !html.includes("添加并选择目录")) {
+  console.error("FAIL missing first-run / notify / clipboard choose-dir");
+  process.exit(1);
+}
+console.log("ok ux-strings");

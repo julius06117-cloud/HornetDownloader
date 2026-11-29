@@ -45,3 +45,10 @@ func revealInFolder(p string) error {
 	}
 	return exec.Command("xdg-open", p).Start()
 }
+
+func openFile(p string) error {
+	if _, err := os.Stat(p); err != nil {
+		return fmt.Errorf("文件不存在")
+	}
+	return exec.Command("xdg-open", p).Start()
+}

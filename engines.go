@@ -54,6 +54,13 @@ func (a *App) handleRecommend(w http.ResponseWriter, r *http.Request) {
 	if sel == "" {
 		sel = EngineAuto
 	}
+	if reason := unsupportedLinkReason(req.URL); reason != "" {
+		writeJSON(w, 200, map[string]any{
+			"recommended": "", "hint": reason, "unsupported": true, "error": reason,
+			"defaultEngine": pref,
+		})
+		return
+	}
 	resolved, rerr := resolveEngine(sel, req.URL, pref)
 	out := map[string]any{
 		"recommended":   eng,
@@ -150,6 +157,10 @@ func (a *App) handleAdd(w http.ResponseWriter, r *http.Request) {
 	for _, u := range req.URLs {
 		u = strings.TrimSpace(u)
 		if u == "" {
+			continue
+		}
+		if reason := unsupportedLinkReason(u); reason != "" {
+			errs = append(errs, truncate(u, 60)+"："+reason)
 			continue
 		}
 		o, err := routeAdd(req.Engine, u, pref, func(eng string) (string, error) {

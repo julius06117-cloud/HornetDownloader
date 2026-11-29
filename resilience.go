@@ -116,6 +116,9 @@ func (a *App) taskPoller() {
 			wait = backoff
 		}
 		r.tcMu.Unlock()
+		if err == nil {
+			a.observeTaskNotifications(res)
+		}
 		select {
 		case <-a.quit:
 			return
