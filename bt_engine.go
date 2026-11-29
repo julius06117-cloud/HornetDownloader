@@ -110,6 +110,14 @@ type btTask struct {
 	knownDone int64 // 上次已知的已完成字节，校验期间界面用它，避免进度条掉回 0
 	checkGoal int   // 本轮校验开始时排队哈希的分块数
 	checkLeft int
+	// openedWithData：本会话打开任务时磁盘上已有上次留下的数据（重启续传）。
+	// 新下载写出第一块后也会把 sawData 设为 true，但不能因此进入「校验续传」。
+	openedWithData bool
+	// startupRecheck：仅本会话启动时的遗留分块再哈希。pending 归零后清除，下载中途不再进入。
+	startupRecheck bool
+	recheckDecided bool
+	slowHashSecs   int
+	gotUsefulData  bool // 本会话已收到有效下载数据（BytesReadUsefulData 增加过）
 	// 完成与做种
 	completedAt time.Time
 	seeding     bool // 下完后仍在做种（SeedMinutes > 0）
@@ -616,6 +624,7 @@ func (e *BTEngine) register(t *torrent.Torrent, dir, uri string, selectFiles boo
 		if rs.KnownDone > 0 {
 			task.knownDone = rs.KnownDone
 			task.sawData = true
+			task.openedWithData = true
 		}
 	}
 	// 写盘失败时默认会 DisallowDataDownload，导致「有元数据但速度永远为 0」。
@@ -677,16 +686,23 @@ func (e *BTEngine) watchMeta(task *btTask) {
 		task.status = "active"
 		e.kickDownloadLocked(task)
 	}
+	e.probeLocalDataLocked(task)
+	if task.sawData {
+		task.openedWithData = true
+	}
+	pending := torrentHashPending(t)
+	if task.openedWithData && pending >= btRecheckMinPending && !task.gotUsefulData {
+		task.startupRecheck = true
+	}
 	e.refreshCheckLocked(task)
 	e.saveSessionLocked()
 	saved := 0
 	if e.pieces != nil {
 		saved = e.pieces.completeCount(task.infoHash)
 	}
-	pending := torrentHashPending(t)
 	if saved > 0 && pending == 0 {
 		log.Printf("[bt] %s 已恢复分块完成记录（%d 块），跳过整盘校验", task.gid, saved)
-	} else if pending > 0 && (task.sawData || task.knownDone > 0) {
+	} else if task.startupRecheck || (pending > 0 && task.openedWithData && !task.gotUsefulData) {
 		log.Printf("[bt] %s 正在校验已下载的数据（断点续传，不是重新下载），待校验分块 %d", task.gid, pending)
 	}
 	log.Printf("[bt] 元数据就绪 %s name=%q files=%d wantPick=%v selected=%d",
@@ -1285,6 +1301,7 @@ func (e *BTEngine) snapshotLocked(task *btTask) map[string]any {
 		"errorMessage": errMsg, "errorCode": "",
 		"btListenPort": e.listen,
 		"btTotalPeers": totalPeers, "btPendingPeers": pending, "btHalfOpen": half,
+		"addedAt": task.addedAt.UnixMilli(),
 	}
 	if task.checking {
 		m["btChecking"] = "true"
@@ -1352,6 +1369,9 @@ func (e *BTEngine) ticker() {
 				dr := rd - task.lastRead
 				if dr < 0 || task.lastAt.IsZero() {
 					dr = 0
+				}
+				if dr > 0 {
+					task.gotUsefulData = true
 				}
 				task.speed = int64(float64(dr) / dt)
 				du := up - task.lastUp
@@ -1624,15 +1644,72 @@ func torrentHashPending(t *torrent.Torrent) int {
 	return n
 }
 
-// btLooksLikeRecheck：是否在「校验已有数据」（重启后整批重新哈希）。
-// 正常下载时刚收完的分块也会排队哈希（50 MB/s 时积压可达数百块），不能因此显示「正在校验」；
-// 所以只在几乎没有网络下载流量时才算校验。
-func btLooksLikeRecheck(hashPending int, speed int64) bool {
-	return hashPending > 0 && speed < 128<<10
+const (
+	// btRecheckSlowSpeed：启动校验判定用的近乎停转阈值。不能再用 128KiB/s，
+	// 普通 BT 一阵一阵的速度很容易掉到那以下，界面会误报「校验续传」。
+	btRecheckSlowSpeed  int64 = 8 << 10
+	btRecheckMinPending       = 8 // 启动时的大批遗留哈希，不是刚收到的一两块
+	btRecheckSlowTicks        = 3
+)
+
+// stepStartupRecheck 根据本秒的哈希队列更新「校验续传」会话标志。
+// 只用于打开任务时磁盘上已有数据的再哈希；pending 归零后本会话不再进入。
+func stepStartupRecheck(task *btTask, pending int) {
+	if task == nil {
+		return
+	}
+	if task.startupRecheck {
+		if pending <= 0 {
+			task.startupRecheck = false
+			task.recheckDecided = true
+			task.checking = false
+			task.checkGoal = 0
+			task.checkLeft = 0
+			task.slowHashSecs = 0
+			return
+		}
+		if pending > task.checkGoal {
+			task.checkGoal = pending
+		}
+		task.checkLeft = pending
+		task.checking = true
+		return
+	}
+	task.checking = false
+	task.checkGoal = 0
+	task.checkLeft = 0
+	if task.recheckDecided || task.gotUsefulData || !task.openedWithData {
+		task.slowHashSecs = 0
+		if task.gotUsefulData {
+			task.recheckDecided = true
+		}
+		return
+	}
+	if pending <= 0 {
+		task.recheckDecided = true
+		task.slowHashSecs = 0
+		return
+	}
+	slow := task.speed < btRecheckSlowSpeed
+	if !slow {
+		task.slowHashSecs = 0
+		if task.speed >= btRecheckSlowSpeed {
+			task.recheckDecided = true
+		}
+		return
+	}
+	task.slowHashSecs++
+	// 大批量遗留哈希可在连续若干秒接近 0 后进入；少量分块也只在打开即有数据时允许。
+	if task.slowHashSecs >= btRecheckSlowTicks && (pending >= btRecheckMinPending || task.openedWithData) {
+		task.startupRecheck = true
+		task.checkGoal = pending
+		task.checkLeft = pending
+		task.checking = true
+	}
 }
 
 // refreshCheckLocked 根据当前哈希队列更新「续传校验」状态。
-// 磁盘上还没有数据时（新任务对空文件做初始哈希）不算续传校验，避免误报。
+// 只有打开时已有数据的启动再哈希才显示；新下载写出第一块后的哈希不会误报。
 func (e *BTEngine) refreshCheckLocked(task *btTask) {
 	if task == nil || task.t == nil {
 		return
@@ -1645,17 +1722,7 @@ func (e *BTEngine) refreshCheckLocked(task *btTask) {
 	}
 	e.probeLocalDataLocked(task)
 	pending := torrentHashPending(task.t)
-	if btLooksLikeRecheck(pending, task.speed) && task.sawData {
-		if pending > task.checkGoal {
-			task.checkGoal = pending
-		}
-		task.checkLeft = pending
-		task.checking = true
-		return
-	}
-	task.checking = false
-	task.checkGoal = 0
-	task.checkLeft = 0
+	stepStartupRecheck(task, pending)
 }
 
 func (e *BTEngine) probeLocalDataLocked(task *btTask) {

@@ -303,19 +303,10 @@ func TestPeerUploadRateUsesByteDeltas(t *testing.T) {
 }
 
 func TestBTRecheckHintNotShownDuringNormalDownload(t *testing.T) {
-	if btLooksLikeRecheck(3, 50<<20) {
-		t.Fatal("a few freshly downloaded pieces queued for hashing must not show the recheck hint")
-	}
-	if btLooksLikeRecheck(800, 50<<20) {
-		t.Fatal("hash backlog during a fast download must not show the recheck hint")
-	}
-	if !btLooksLikeRecheck(5000, 0) {
-		t.Fatal("bulk re-hash after restart should show the hint")
-	}
-	if !btLooksLikeRecheck(5, 0) {
-		t.Fatal("hashing with no download traffic should show the hint")
-	}
-	if btLooksLikeRecheck(0, 0) {
-		t.Fatal("nothing pending: no hint")
+	// 详细用例见 TestStepStartupRecheck。这里保留 v1.5.3 的回归入口。
+	task := &btTask{sawData: true, openedWithData: false, speed: 50 << 20}
+	stepStartupRecheck(task, 800)
+	if task.checking || task.startupRecheck {
+		t.Fatal("hash backlog during a fast new download must not show the recheck hint")
 	}
 }
