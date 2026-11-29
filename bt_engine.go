@@ -26,7 +26,41 @@ import (
 	"github.com/anacrolix/torrent"
 	"github.com/anacrolix/torrent/metainfo"
 	"github.com/anacrolix/torrent/storage"
+	"golang.org/x/time/rate"
 )
+
+// BT 连接/拨号预算：高于 anacrolix 默认，面向家宽 swarm 冷启动。
+// kickDownloadLocked 的 SetMaxEstablishedConns 必须与 btEstablishedConnsPerTorrent 一致。
+const (
+	btEstablishedConnsPerTorrent = 100
+	btHalfOpenConnsPerTorrent    = 55
+	btTotalHalfOpenConns         = 220
+	btTorrentPeersHighWater      = 1200
+	btTorrentPeersLowWater       = 100
+	btDialRatePerSec             = 64 // 库默认仅 10/s，会拖慢候选 peer 拨号
+	btPieceHashersPerTorrent     = 4  // 库默认 2；加速退出再开后的分块校验
+	btMaxAllocPeerRequestData    = 2 << 20
+)
+
+// btApplyClientSpeedConfig：在 NewDefaultClientConfig 之上叠加速度相关参数。
+func btApplyClientSpeedConfig(cfg *torrent.ClientConfig) {
+	if cfg == nil {
+		return
+	}
+	cfg.EstablishedConnsPerTorrent = btEstablishedConnsPerTorrent
+	cfg.HalfOpenConnsPerTorrent = btHalfOpenConnsPerTorrent
+	cfg.TotalHalfOpenConns = btTotalHalfOpenConns
+	cfg.TorrentPeersHighWater = btTorrentPeersHighWater
+	cfg.TorrentPeersLowWater = btTorrentPeersLowWater
+	// 握手超时用接近库默认的 5s：死 peer 更快腾出 half-open 槽（旧值 8s 偏长）
+	cfg.NominalDialTimeout = 20 * time.Second
+	cfg.MinDialTimeout = 3 * time.Second
+	cfg.HandshakesTimeout = 5 * time.Second
+	cfg.MaxAllocPeerRequestDataPerConn = btMaxAllocPeerRequestData
+	cfg.PieceHashersPerTorrent = btPieceHashersPerTorrent
+	cfg.DropDuplicatePeerIds = true
+	cfg.DialRateLimiter = rate.NewLimiter(rate.Limit(btDialRatePerSec), btDialRatePerSec)
+}
 
 // BTEngine：基于 anacrolix/torrent（纯 Go）的第二引擎，角色等同于社区常用的 libtorrent。
 // 选择它是为了保持单一便携 exe、无需 CGO/DLL；界面标签为「BitTorrent」。
@@ -180,14 +214,7 @@ func StartBTEngine(appData string, cfgFn func() Config, trackers func() []string
 	cfg.DisablePEX = false
 	cfg.NoDHT = false
 	cfg.PeriodicallyAnnounceTorrentsToDht = true
-	cfg.EstablishedConnsPerTorrent = 80
-	cfg.HalfOpenConnsPerTorrent = 40
-	cfg.TotalHalfOpenConns = 160
-	cfg.TorrentPeersHighWater = 800
-	cfg.TorrentPeersLowWater = 80
-	cfg.NominalDialTimeout = 25 * time.Second
-	cfg.MinDialTimeout = 4 * time.Second
-	cfg.HandshakesTimeout = 8 * time.Second
+	btApplyClientSpeedConfig(cfg)
 	// IPv6 在双栈家宽有用；纯 IPv4 环境无害
 	cfg.DisableIPv6 = false
 	if btLoopbackOnly {
@@ -735,7 +762,7 @@ func (e *BTEngine) kickDownloadLocked(task *btTask) {
 	}
 	task.t.AllowDataDownload()
 	task.t.AllowDataUpload()
-	task.t.SetMaxEstablishedConns(80)
+	task.t.SetMaxEstablishedConns(btEstablishedConnsPerTorrent)
 	if task.status == "active" && !task.wantPick {
 		e.applySelectionLocked(task)
 	}
@@ -1295,8 +1322,12 @@ func (e *BTEngine) ticker() {
 			if task.t == nil {
 				continue
 			}
-			// 每 45 秒给活跃/等元数据任务补一轮国内 Tracker，对抗 NAT/丢包
-			if tick%45 == 0 && (task.status == "active" || task.status == "waiting") {
+			// 冷启动前 3 分钟每 15 秒补 Tracker；之后每 45 秒（对抗 NAT/丢包）
+			refreshEvery := 45
+			if now.Sub(task.addedAt) < 3*time.Minute {
+				refreshEvery = 15
+			}
+			if tick%refreshEvery == 0 && (task.status == "active" || task.status == "waiting") {
 				e.applyPublicTrackers(task.t)
 				e.kickDownloadLocked(task)
 			}

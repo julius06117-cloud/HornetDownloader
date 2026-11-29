@@ -223,7 +223,7 @@ textarea{width:100%;resize:vertical}
     <div class="row"><label class="k">同时下载任务数</label><input type="number" id="sConc" min="1" max="50" style="max-width:100px"></div>
     <div class="row"><label class="k">下载限速</label><input type="number" id="sDl" min="0" style="max-width:120px"> KB/s <span class="hint">0 为不限速</span></div>
     <div class="row"><label class="k">上传限速</label><input type="number" id="sUl" min="0" style="max-width:120px"> KB/s <span class="hint">0 为不限速</span></div>
-    <div class="row"><label class="k">单任务连接数</label><input type="number" id="sSplit" min="1" max="16" style="max-width:100px"> <span class="hint">HTTP 多线程分段下载，1–16</span></div>
+    <div class="row"><label class="k">单任务连接数</label><input type="number" id="sSplit" min="1" max="32" style="max-width:100px"> <span class="hint">HTTP 多线程分段下载，1–32（默认 16）</span></div>
     <div class="row"><label class="k">User-Agent</label><input type="text" id="sUA" placeholder="留空使用默认"> <span class="hint">HTTP 下载时的浏览器标识</span></div>
     <div class="row"><label class="k">备用 User-Agent</label><input type="text" id="sUAFb" placeholder="Wget/1.21.4"> <span class="hint">遇到 403/418 时用它自动重试一次</span></div>
     <div class="row"><label class="k">剪贴板</label><label><input type="checkbox" id="sClip"> 复制下载链接时提示（只提示新复制的链接）</label></div>
